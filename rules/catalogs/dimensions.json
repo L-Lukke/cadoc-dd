@@ -1,0 +1,92 @@
+{
+  "version": "0.1.0",
+  "reference": "RC 18/2025, art. 2º, § 2º",
+  "source": "https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?numero=18&tipo=Resolu%C3%A7%C3%A3o+Conjunta",
+  "note": "Os nomes são normativos; evidências e modalidades são propostas do projeto, não definições legais nem avaliação executada.",
+  "dimensions": [
+    {
+      "id": "acessibilidade",
+      "order": 1,
+      "name": "Acessibilidade",
+      "planned_evidence": "Catálogo de acesso, procedimentos e evidências de acessibilidade.",
+      "assessment": "Documental / humana"
+    },
+    {
+      "id": "acuracia",
+      "order": 2,
+      "name": "Acurácia",
+      "planned_evidence": "Conciliação com fontes de origem e recálculos com metodologia definida.",
+      "assessment": "Cruzada / humana"
+    },
+    {
+      "id": "adaptabilidade",
+      "order": 3,
+      "name": "Adaptabilidade",
+      "planned_evidence": "Histórico de mudanças de leiaute e evidências de atendimento a novas demandas.",
+      "assessment": "Documental / humana"
+    },
+    {
+      "id": "clareza",
+      "order": 4,
+      "name": "Clareza",
+      "planned_evidence": "Dicionário de dados e revisão da compreensão dos relatórios.",
+      "assessment": "Documental / humana"
+    },
+    {
+      "id": "comparabilidade",
+      "order": 5,
+      "name": "Comparabilidade",
+      "planned_evidence": "Comparação de períodos e fontes com equivalências de conceitos e leiautes.",
+      "assessment": "Cruzada"
+    },
+    {
+      "id": "completude",
+      "order": 6,
+      "name": "Completude",
+      "planned_evidence": "Campos, registros e abrangência esperados para o leiaute aplicável.",
+      "assessment": "Automática / cruzada"
+    },
+    {
+      "id": "confiabilidade",
+      "order": 7,
+      "name": "Confiabilidade",
+      "planned_evidence": "Comparação entre versões originais e revisadas, com avaliação dos desvios.",
+      "assessment": "Cruzada / humana"
+    },
+    {
+      "id": "consistencia",
+      "order": 8,
+      "name": "Consistência",
+      "planned_evidence": "Relações entre valores, totalizadores e fontes conciliadas.",
+      "assessment": "Automática / cruzada"
+    },
+    {
+      "id": "integridade",
+      "order": 9,
+      "name": "Integridade",
+      "planned_evidence": "Evidências de proteção contra alteração indevida e controles do ciclo de vida.",
+      "assessment": "Automática / documental"
+    },
+    {
+      "id": "rastreabilidade",
+      "order": 10,
+      "name": "Rastreabilidade",
+      "planned_evidence": "Linhagem da origem ao reporte, versões de regras e evidências por execução.",
+      "assessment": "Automática / documental"
+    },
+    {
+      "id": "relevancia",
+      "order": 11,
+      "name": "Relevância",
+      "planned_evidence": "Justificativa dos dados reportados e revisão da adequação à demanda.",
+      "assessment": "Documental / humana"
+    },
+    {
+      "id": "tempestividade",
+      "order": 12,
+      "name": "Tempestividade",
+      "planned_evidence": "Competência, prazo aplicável e comprovantes do envio efetivo.",
+      "assessment": "Automática / documental"
+    }
+  ]
+}

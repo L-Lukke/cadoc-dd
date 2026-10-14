@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>CADOC DD · Due diligence</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Ir para o conteúdo</a>
+  <aside class="sidebar">
+    <a class="brand" href="/" aria-label="CADOC DD início"><span class="brand-icon">C<span>✓</span></span><span>CADOC<span class="brand-light"> / DD</span><small>QUALIDADE DA INFORMAÇÃO</small></span></a>
+    <div class="workspace"><span class="workspace-icon">IN</span><div>Ambiente interno<small>Ambiente local</small></div><span class="dot"></span></div>
+    <p class="nav-label">ÁREA DE TRABALHO</p>
+    <nav aria-label="Navegação principal">
+      <button class="nav-item active" data-view="upload" aria-current="page"><span aria-hidden="true">↥</span> Nova análise</button>
+      <button class="nav-item" data-view="history"><span aria-hidden="true">↺</span> Histórico</button>
+      <button class="nav-item" data-view="dimensions"><span aria-hidden="true">◈</span> Dimensões de qualidade</button>
+      <button class="nav-item" data-view="rules"><span aria-hidden="true">☷</span> Catálogo de regras</button>
+      <button class="nav-item" data-view="roadmap"><span aria-hidden="true">⌘</span> Evolução do projeto</button>
+    </nav>
+    <div class="sidebar-bottom"><span class="local-tag"><span class="dot"></span> Execução local</span><small>CADOC DD · Nível 1</small></div>
+  </aside>
+  <div class="shell">
+    <header class="topbar"><div>CADOC DD <span>/</span> <strong id="breadcrumb">Nova análise</strong></div><span class="prototype">8011 · VALIDAÇÃO LOCAL</span></header>
+    <main id="main" tabindex="-1">
+      <div class="page-heading"><div><h1 id="page-title">Nova análise</h1></div><span class="reference-tag">RC 18/25 <span>·</span> DAMA-DMBOK</span></div>
+      <section id="view-upload" class="view" aria-label="Nova análise">
+        <ol class="steps"><li class="current"><span>01</span><div>Selecionar arquivos<small>Disponível</small></div></li><li><span>02</span><div>Validar 8011<small>Disponível</small></div></li><li><span>03</span><div>Revisar resultados<small>PDF e JSON</small></div></li></ol>
+        <div class="upload-layout"><div>
+          <section class="card upload-card"><div class="card-heading"><div><h2>Arquivos da análise</h2></div><span class="pill">XML</span></div>
+            <div class="dropzone" id="cadoc-drop"><span class="upload-icon" aria-hidden="true">↥</span><h3>Arraste os CADOCs aqui</h3><label class="button primary file-button" for="cadoc-input">Selecionar CADOCs <span aria-hidden="true">＋</span></label><input class="file-input" id="cadoc-input" type="file" accept=".xml" multiple><small>Arquivos .xml · até 25 MB por arquivo</small></div>
+            <div class="aux-heading"><div><h3>Documentos auxiliares <span class="optional">Anexados, não avaliados</span></h3></div></div>
+            <div class="aux-drop" id="aux-drop"><span class="aux-icon" aria-hidden="true">＋</span><div><strong>Selecionar documentos</strong><small>PDF, CSV, XLSX ou XML · até 25 MB por arquivo</small></div><label class="button secondary file-button" for="aux-input">Adicionar</label><input class="file-input" id="aux-input" type="file" accept=".pdf,.csv,.xlsx,.xml" multiple></div>
+            <div class="file-list-heading"><h3>Arquivos selecionados <span id="file-count" class="count">0</span></h3><button id="clear-files" class="text-button" disabled>Limpar lista</button></div>
+            <div id="empty-files" class="empty-files">Nenhum arquivo selecionado.</div><ul id="file-list" class="file-list" aria-label="Arquivos selecionados"></ul>
+            <p id="file-feedback" class="feedback" role="status" aria-live="polite"></p>
+          </section>
+          <div class="privacy-note"><span aria-hidden="true">◎</span><p>XMLs, auxiliares e resultados são salvos no banco local. Auxiliares são anexados, sem validação de conteúdo.</p></div>
+        </div><aside class="summary-column">
+          <section class="card summary"><h2>Resumo do lote</h2><dl><div><dt>CADOCs</dt><dd id="cadoc-count">0</dd></div><div><dt>Documentos auxiliares</dt><dd id="aux-count">0</dd></div><div><dt>Tamanho total</dt><dd id="total-size">0 KB</dd></div></dl><div class="package"><span class="package-icon" aria-hidden="true">☷</span><div>Pacote de regras<small id="package-label">Carregando catálogo…</small></div></div><label class="field-label" for="analysis-package">Versão de regras</label><select id="analysis-package"></select><label class="field-label" for="current-period">Competência corrente (AAAAMM)</label><input id="current-period" placeholder="Mês atual" pattern="[0-9]{4}(0[1-9]|1[0-2])" maxlength="6"><button id="analyze-button" class="button primary analyze-button" disabled aria-describedby="analysis-help">Iniciar análise <span aria-hidden="true">→</span></button><p id="analysis-help" class="help">XML original, regras, resultado e PDF ficam no histórico.</p></section>
+        </aside></div>
+        <section id="analysis-results" class="analysis-results" aria-label="Resultados da análise" aria-live="polite" hidden></section>
+      </section>
+      <section id="view-history" class="view" hidden>
+        <div class="card history-card"><div class="card-heading"><h2>Análises salvas</h2><button id="refresh-history" class="button secondary">Atualizar</button></div><div id="history-list"></div><button id="more-history" class="text-button" hidden>Carregar mais</button></div>
+        <div id="history-detail" class="analysis-results"></div>
+      </section>
+      <section id="view-dimensions" class="view" hidden><div id="dimensions-grid" class="dimensions-grid"></div></section>
+      <section id="view-rules" class="view" hidden>
+        <div class="notice">Regras herdadas são preservadas. Novas condições são cumulativas e passam por revisão local.</div>
+        <section class="card rules-card">
+          <h2>Pacotes cadastrados</h2><div id="package-list"></div>
+          <form id="create-draft-form" class="inline-form">
+            <label>Pacote de origem<select id="draft-parent" required></select></label>
+            <label>Nova versão<input id="draft-version" placeholder="1.1.0" pattern="[0-9]+\.[0-9]+\.[0-9]+" required></label>
+            <button class="button primary" type="submit">Criar rascunho</button>
+          </form>
+          <label class="field-label" for="draft-select">Abrir rascunho</label><select id="draft-select"><option value="">Selecione</option></select>
+          <p id="rules-feedback" role="status" class="feedback"></p>
+        </section>
+        <section id="draft-editor" class="card rules-card" hidden>
+          <h2 id="draft-heading">Editar regras</h2><p id="draft-state" class="help"></p>
+          <label class="field-label" for="rule-select">Regra</label><select id="rule-select"></select>
+          <form id="rule-form">
+            <fieldset id="rule-fields">
+              <div class="form-grid">
+                <label>ID<input id="new-rule-id" pattern="[A-Z0-9-]+" placeholder="LOCAL8011-REGRA-001" required></label>
+                <label>Versão da regra<input id="new-rule-version" value="1.0.0" pattern="[0-9]+\.[0-9]+\.[0-9]+" required></label>
+                <label class="full-width">Descrição<input id="rule-title" required maxlength="300"></label>
+                <label>Dimensão<select id="rule-dimension" required></select></label>
+                <label>Severidade<select id="rule-severity"><option value="error">Erro</option><option value="warning">Alerta</option></select></label>
+                <label>Operador<select id="rule-operator"></select></label>
+                <label>Dependências (IDs separados por vírgula)<input id="rule-dependencies" value="VCRD0003,VCRD4004"></label>
+                <label class="full-width">Parâmetros (JSON)<textarea id="rule-parameters" rows="9" required spellcheck="false"></textarea></label>
+                <label class="full-width">Mensagem de inconsistência<input id="rule-message" required maxlength="500"></label>
+                <label>Fonte da regra<input id="rule-source" required placeholder="Manual ou controle interno"></label>
+                <label>Seção ou célula<input id="rule-location" required></label>
+              </div>
+              <div class="action-row"><button class="button primary" type="submit">Salvar regra</button><button id="remove-rule" class="button secondary" type="button" hidden>Remover regra adicional</button></div>
+            </fieldset>
+          </form>
+          <details><summary>Conferir pacote completo</summary><pre id="rule-preview" tabindex="0"></pre></details>
+          <form id="review-form">
+            <h3>Revisão da versão</h3><div id="review-summary" class="help"></div>
+            <div class="form-grid"><label>Revisor<input id="reviewer" required maxlength="120"></label><label>Justificativa<input id="review-reason" required maxlength="2000"></label></div>
+            <label class="checkbox-label"><input id="review-confirm" type="checkbox" required>Revisei as regras e as fontes desta versão.</label>
+            <button class="button primary" type="submit">Publicar versão revisada</button>
+          </form>
+          <p class="help">Registro de revisão local. Não equivale a aprovação do regulador.</p>
+        </section>
+      </section>
+      <section id="view-roadmap" class="view" hidden><div class="roadmap-grid"><article class="card"><span class="roadmap-number">01</span><span class="pill">Implementado</span><h2>Validação automática</h2><p>Leitura segura de XML, identificação de leiaute, regras externas, achados rastreáveis, SQLite e relatório PDF.</p><ul><li>Estrutura, campos e domínios</li><li>Execução por versão de regra</li><li>Evidências por ocorrência</li></ul></article><article class="card"><span class="roadmap-number">02</span><span class="pill">Planejado</span><h2>Validação cruzada</h2><p>Conciliação entre CADOCs, períodos e documentos auxiliares com metodologias e tolerâncias explícitas.</p><ul><li>Comparação entre competências</li><li>Reconciliação com a origem</li><li>Histórico de revisões</li></ul></article><article class="card"><span class="roadmap-number">03</span><span class="pill">Planejado</span><h2>Governança</h2><p>Gestão de responsabilidades, metadados, aprovações e planos de ação orientada pelo DAMA-DMBOK.</p><ul><li>Responsáveis e aprovações</li><li>Linhagem e trilha de auditoria</li><li>Indicadores e revisão humana</li></ul></article></div></section>
+      <footer><span>CADOC DD</span><span>Uso interno · Banco local</span></footer>
+    </main>
+  </div>
+</body>
+</html>

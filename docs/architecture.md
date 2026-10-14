@@ -1,0 +1,91 @@
+# Arquitetura local
+
+O nível 1 está implementado para o 8011: motor declarativo, GUI, cadastro de regras adicionais, revisão local, SQLite, histórico e PDF. Fontes externas, conciliações entre competências e governança institucional continuam nos níveis seguintes. A cobertura das regras está em [8011.md](8011.md).
+
+## Fluxo
+
+```text
+GUI / CLI
+  → lote e anexos locais
+  → leitura segura e identificação dentro do escopo
+  → XSD + pacote de regras registrado
+  → resultados por regra e cobertura por dimensão
+  → geração do PDF a partir desses resultados
+  → transação SQLite: XML + execução + resultados + achados + PDF
+  → histórico, download e reexecução
+```
+
+Um lote pode conter vários CADOCs e anexos. Cada execução é atômica: falha no PDF ou na persistência não grava uma execução parcial. O lote e os anexos já enviados podem permanecer mesmo quando uma análise falha; outros arquivos do lote continuam independentes. Anexos são preservados, mas seu conteúdo não é avaliado no nível 1.
+
+## Módulos
+
+| Módulo | Responsabilidade |
+| --- | --- |
+| `application/service.py` | Motor puro, estados, cobertura e identificação de escopo |
+| `application/workflow.py` | Compor PDF, salvar execução e reproduzir entradas preservadas |
+| `ingestion/xml_reader.py` | Leitura com limites, sem entidades externas/DTD/rede |
+| `validation/xsd.py` | Compilar e validar pelo XSD local |
+| `rule_engine/package.py` | Contrato, IDs/dependências, seletores, hashes e snapshots |
+| `rule_engine/operators.py` | Operadores genéricos sem fórmulas regulatórias embutidas |
+| `rule_engine/catalog.py` | Rascunhos, regras adicionais, revisão e publicação local |
+| `reporting/pdf.py` | PDF a partir do resultado, sem recalcular verificações |
+| `persistence/store.py` | SQLite, migração, transações, consultas e artefatos |
+| `scripts/preview.py` | Rotas HTTP locais e proteção de origem |
+
+## Persistência
+
+Banco: `data/db/cadoc_dd.sqlite3`, criado com a migração `database/migrations/001_initial.sql`. A versão do esquema é registrada em `PRAGMA user_version`. Chaves estrangeiras e transações são habilitadas; conexões por operação evitam compartilhar conexões entre threads. O banco usa WAL.
+
+Nesta implementação, XMLs, auxiliares e PDFs ficam como BLOBs no próprio banco. Isso permite confirmar ou desfazer arquivos e resultados juntos, sem referências a arquivos órfãos. `data/uploads`, `data/auxiliary` e `data/reports` não são destinos automáticos; podem ser usados para exportações explícitas.
+
+| Tabela | Conteúdo |
+| --- | --- |
+| `batches` | Lote, nome e criação |
+| `files` | Categoria, nome, tamanho, SHA-256 e bytes originais |
+| `packages` | ID/versão únicos, hash, estado e snapshot completo |
+| `runs` | Arquivo, pacote, instante, conclusão, JSON completo e vínculo de reexecução |
+| `check_results` | Resultado de cada regra, inclusive sem achados e não avaliada |
+| `findings` | Evidências detalhadas preservadas |
+| `reports` | PDF, versão do template e SHA-256 |
+| `drafts` | Conteúdo do rascunho, revisão otimista, origem e publicação |
+| `reviews` | Revisor informado, justificativa e instante |
+| `audit_events` | Registro de publicação e gravação de análises |
+
+São mantidas até 100 evidências detalhadas por regra, com total de ocorrências e indicador de truncamento explícitos no JSON/PDF. Essa limitação não transforma resultados incompletos em aprovação.
+
+## Regras e revisão
+
+`pacote registrado → rascunho → validação de contrato → revisão local → versão revisada`
+
+A GUI usa formulário para os metadados e parâmetros declarativos JSON por operador. O servidor valida contrato, seletores e dependências antes de salvar. Edição concorrente de um rascunho exige a revisão atual; alterações de outra sessão geram conflito.
+
+As regras do pacote de origem ficam bloqueadas: não podem ser alteradas, removidas, ter tolerância aumentada ou severidade reduzida. Regras adicionais podem ser editadas no rascunho e são executadas cumulativamente. A revisão exige identificação do revisor, justificativa e confirmação explícita na interface. A versão publicada não pode ser reutilizada para outro conteúdo.
+
+A revisão é um registro do operador local, sem autenticação ou segregação de funções. Não representa validação pela autoridade regulatória nem revisão já realizada pelo responsável real pelo reporte. Esses controles institucionais ficam no nível 3.
+
+Cadastros são dados externos ao código, registrados transacionalmente no SQLite e espelhados em JSON em `data/rules/`. Rascunhos exportados incluem a revisão. Versões exportadas incluem manifesto, regras e snapshot. Falha no espelhamento é informada, preservando o cadastro no banco. Edições manuais dos arquivos exportados não alteram os snapshots usados pelo histórico.
+
+## Reprodução
+
+Cada execução preserva regras, contrato JSON Schema, XSD original, catálogo de dimensões, contexto temporal e versão do motor. A reexecução lê os bytes originais e esse snapshot, inclusive quando os arquivos atuais do projeto forem diferentes. Ela gera um novo registro vinculado à execução anterior, sem atualizar o antigo. Uma versão diferente do motor impede a opção de reprodução exata.
+
+Downloads de XML e PDF verificam seu hash. Os hashes detectam alterações acidentais; não são assinaturas digitais nem substituem controles de acesso ao banco.
+
+## API e limites
+
+- Somente `127.0.0.1`, com lista de Hosts locais permitidos e validação de Origin/header específico nas mutações.
+- Sem CORS aberto, listagem de diretórios ou serviço direto de `data/`.
+- Até 25 MB por XML/auxiliar; 2 MB por requisição JSON de cadastro; timeout de leitura.
+- Arquivos auxiliares nunca são executados. Nomes originais são metadados, não caminhos de gravação.
+- XSDs e dependências usados na análise são locais. Documentos com DTD são recusados.
+- Cálculos monetários usam `Decimal`; tolerâncias estão nas regras.
+- Conteúdo de arquivos/regras é escapado no PDF e inserido como texto na GUI.
+- Histórico é paginado; resultados e downloads usam identificadores gerados pelo sistema.
+
+Para cópia manual do ambiente, encerre servidor/CLI e copie toda a pasta de dados. Backup automatizado, retenção, criptografia e perfis de acesso ainda pertencem à evolução de governança.
+
+## PDF
+
+O PDF contém lote/execução, CADOC/competência/leiaute identificado, versão e revisão do pacote, versão do motor/template, contexto temporal, cobertura das 12 dimensões, relação das verificações, achados, pendências, evidências, anexos e hashes. Leiautes não identificados ou fora da cobertura recebem aviso de diagnóstico. O PDF não equivale automaticamente a todos os relatórios exigidos pela regulamentação.
+
+A geração usa [ReportLab/Platypus](https://www.reportlab.com/docs/reportlab-userguide.pdf); os testes extraem o texto com pypdf e o fluxo no navegador verifica o download.

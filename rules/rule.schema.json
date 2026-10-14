@@ -1,0 +1,262 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CADOC DD — contrato inicial de regra",
+  "description": "Contrato demonstrativo. Somente o operador required está descrito; outros operadores exigirão evolução versionada do contrato. Não é um validador regulatório.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "version",
+    "title",
+    "status",
+    "enabled",
+    "severity",
+    "dimension",
+    "dama_area",
+    "cadoc_codes",
+    "layout_versions",
+    "validity",
+    "reference",
+    "check",
+    "message",
+    "evidence",
+    "owner",
+    "approved_by",
+    "change_reason"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Z0-9_-]+$"
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "review",
+        "approved",
+        "retired"
+      ]
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "severity": {
+      "enum": [
+        "info",
+        "warning",
+        "error",
+        "critical"
+      ]
+    },
+    "dimension": {
+      "enum": [
+        "acessibilidade",
+        "acuracia",
+        "adaptabilidade",
+        "clareza",
+        "comparabilidade",
+        "completude",
+        "confiabilidade",
+        "consistencia",
+        "integridade",
+        "rastreabilidade",
+        "relevancia",
+        "tempestividade"
+      ]
+    },
+    "dama_area": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cadoc_codes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "layout_versions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "validity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "to": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        }
+      }
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "source",
+        "section"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "illustrative",
+            "official",
+            "internal"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operator",
+        "selector",
+        "namespaces",
+        "parameters"
+      ],
+      "properties": {
+        "operator": {
+          "enum": [
+            "required"
+          ]
+        },
+        "selector": {
+          "type": "string",
+          "minLength": 1
+        },
+        "namespaces": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "parameters": {
+          "type": "object",
+          "additionalProperties": false
+        }
+      }
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "include",
+        "mask_values"
+      ],
+      "properties": {
+        "include": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "file_hash",
+              "xpath",
+              "expected",
+              "observed"
+            ]
+          }
+        },
+        "mask_values": {
+          "type": "boolean"
+        }
+      }
+    },
+    "owner": {
+      "type": "string",
+      "minLength": 1
+    },
+    "approved_by": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "change_reason": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "enabled": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "approved"
+          },
+          "approved_by": {
+            "type": "string",
+            "minLength": 1
+          },
+          "validity": {
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

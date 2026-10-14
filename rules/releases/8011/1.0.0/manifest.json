@@ -1,0 +1,36 @@
+{
+  "schema_version": "2.0.0",
+  "id": "cadoc-8011-v01",
+  "version": "1.0.0",
+  "status": "development",
+  "cadoc": "8011",
+  "layout": "v01",
+  "layout_valid_from": "202104",
+  "layout_valid_to": null,
+  "conflict_policy": "strictest_intersection",
+  "rules_file": "rules.json",
+  "xsd": {
+    "path": "schemas/cadocs/8011/v01/esquema_8011_v01.xsd",
+    "sha256": "5d01b3de481415b11556b14bd715b455c8e82299c972679580ac9ee29703c087"
+  },
+  "sources": [
+    {
+      "path": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+      "sha256": "80ab20cfe64b48440c04c014b11293416edef6dd81692f36b2e0d7e95c215cad"
+    },
+    {
+      "path": "schemas/cadocs/8011/v01/esquema_8011_v01.xsd",
+      "sha256": "5d01b3de481415b11556b14bd715b455c8e82299c972679580ac9ee29703c087"
+    },
+    {
+      "path": "tests/fixtures/8011/exemplo_8011_v01.xml",
+      "sha256": "0a6ce375b2ffda247b59f08f1d263b48103f010239a4da0335f8b5b293e74833"
+    }
+  ],
+  "limitations": [
+    "Pacote em desenvolvimento, sem aprovação de produção.",
+    "Competência anterior a 202104 recebe apenas diagnóstico; não há leiaute histórico fornecido.",
+    "Cadastro da Receita, ativação, remessas esperadas, mês anterior e abrangência dependem de fontes auxiliares.",
+    "A presença de zero achados locais não comprova conformidade integral com a RC 18/25."
+  ]
+}

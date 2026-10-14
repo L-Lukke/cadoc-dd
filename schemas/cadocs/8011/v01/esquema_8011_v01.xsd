@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?> 
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"> 
+  <xs:element name="documento" >
+ 
+   <xs:complexType>
+      <xs:sequence>
+        <xs:element name="poupancaPorEsfera"  type="modeloEsfera"  maxOccurs="6" minOccurs="6" />
+		<xs:element name="poupancaPorCnpj"    type="modeloCnpj"    maxOccurs="unbounded" minOccurs="1" />
+      </xs:sequence>
+     <xs:attribute type="tipoDataBase"     name="dataBase"        use="required" />
+	 <xs:attribute type="tipoCodDocumento" name="codigoDocumento" use="required" />
+	 <xs:attribute type="tipoCnpj8"        name="cnpj"            use="required" />
+
+   </xs:complexType>
+
+
+  </xs:element>
+  
+  <!--Início da definição dos tipo complexos -->
+  <xs:complexType name="modeloEsfera">
+		<xs:sequence />
+		<xs:attributeGroup ref="grupoAtributosEsfera" />
+  </xs:complexType>
+	
+  <xs:complexType name="modeloCnpj">
+		<xs:sequence />
+		<xs:attributeGroup ref="grupoAtributosCnpj" />
+  </xs:complexType>
+  <!--Fim da definição dos tipo complexos -->	
+
+  <!--Início da definição dos grupos de atributos -->
+  <xs:attributeGroup name="grupoAtributosEsfera">
+	
+		<xs:attribute type="tipoEsfera"   name="esfera"      		use="required"/>
+		<xs:attribute type="tipoValor"    name="saldoAnterior"      use="required"/>
+		<xs:attribute type="tipoValor"    name="resgates"           use="required"/>
+		<xs:attribute type="tipoValor"    name="aplicacoes"         use="required"/>
+		<xs:attribute type="tipoValor"    name="jurosIncorporados"  use="required"/>
+		<xs:attribute type="tipoValor"    name="ajustes"          	use="required"/>
+		<xs:attribute type="tipoValor"    name="saldoAtual"         use="required"/>
+  </xs:attributeGroup>
+	
+  <xs:attributeGroup name="grupoAtributosCnpj">
+		<xs:attribute type="tipoCnpj8"   name="cnpjDevedor"      	use="required"/>
+		<xs:attribute type="tipoEsfera"   name="esfera"      		use="required"/>
+		<xs:attribute type="tipoValor"    name="saldoAnterior"      use="required"/>
+		<xs:attribute type="tipoValor"    name="resgates"           use="required"/>
+		<xs:attribute type="tipoValor"    name="aplicacoes"         use="required"/>
+		<xs:attribute type="tipoValor"    name="jurosIncorporados"  use="required"/>
+		<xs:attribute type="tipoValor"    name="ajustes"          	use="required"/>
+		<xs:attribute type="tipoValor"    name="saldoAtual"         use="required"/>
+  </xs:attributeGroup>
+		
+  <!--Fim da definição dos grupos de atributos -->
+	
+  <!--Início da definição dos tipos simples-->
+    <xs:simpleType name="tipoEsfera">
+		<xs:restriction base="xs:string">
+			<xs:pattern value="govFederal|govEstaduais|govMunicipais|empFederais|empEstaduais|empMunicipais" />
+			<xs:maxLength  value="13"/>
+		</xs:restriction>
+  </xs:simpleType>
+  
+  <xs:simpleType name="tipoValor">
+		<xs:restriction        base="xs:decimal">
+			<xs:totalDigits    value="19" />
+			<xs:fractionDigits value="2" />
+		</xs:restriction>
+  </xs:simpleType>
+  
+  <xs:simpleType name="tipoDataBase">
+		<xs:restriction base="xs:string" >
+			<!-- Formato: AAAAMM -->
+            <xs:pattern value="(19[5-9][0-9]|2[0-9]{3})(0[1-9]|1[0-2])"/>      
+	        <xs:length  value="6"/>
+        </xs:restriction>
+  </xs:simpleType>
+  
+  	<xs:simpleType name="tipoCnpj8">
+		<xs:restriction base="xs:string">
+			<xs:pattern value="[A-Za-z0-9]{8}" />
+		</xs:restriction>
+	</xs:simpleType>
+ 
+ 
+  <xs:simpleType name="tipoCodDocumento">
+		<xs:restriction base="xs:integer">
+			<xs:pattern value="8011" />
+		</xs:restriction>
+   </xs:simpleType>
+  <!--Fim da definição dos tipos simples-->
+
+</xs:schema>

@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0.0",
+  "id": "EXEMPLO-COMPLETUDE-001",
+  "version": "0.1.0",
+  "title": "Presença de campo obrigatório fictício",
+  "status": "draft",
+  "enabled": false,
+  "severity": "error",
+  "dimension": "completude",
+  "dama_area": "Data Quality Management",
+  "cadoc_codes": [
+    "DEMO"
+  ],
+  "layout_versions": [
+    "DEMO-1"
+  ],
+  "validity": {
+    "from": null,
+    "to": null
+  },
+  "reference": {
+    "kind": "illustrative",
+    "source": "Exemplo técnico; substituir pelo manual oficial do CADOC selecionado.",
+    "section": null
+  },
+  "check": {
+    "operator": "required",
+    "selector": "/Exemplo/CampoObrigatorio",
+    "namespaces": {},
+    "parameters": {}
+  },
+  "message": "Campo obrigatório fictício ausente.",
+  "evidence": {
+    "include": [
+      "file_hash",
+      "xpath",
+      "expected",
+      "observed"
+    ],
+    "mask_values": true
+  },
+  "owner": "A definir",
+  "approved_by": null,
+  "change_reason": "Contrato inicial demonstrativo; não usar para validação regulatória."
+}

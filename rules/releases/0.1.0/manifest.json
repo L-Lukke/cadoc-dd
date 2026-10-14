@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0.0",
+  "package_id": "cadoc-dd-examples",
+  "version": "0.1.0",
+  "status": "draft",
+  "description": "Pacote exclusivamente demonstrativo. Não contém regras aprovadas.",
+  "rules": [
+    "example.json"
+  ],
+  "catalog": "../../catalogs/dimensions.json"
+}
