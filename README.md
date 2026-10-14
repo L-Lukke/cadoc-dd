@@ -1,57 +1,88 @@
 # CADOC DD
 
-Aplicação local de uso interno para analisar CADOCs XML, identificar inconsistências e registrar evidências de qualidade. O projeto usa as 12 dimensões da RC 18/2025 como referência e as práticas de gestão de dados do DAMA-DMBOK. PDF, SQLite e governança fazem parte do objetivo final.
+O CADOC DD é uma ferramenta de uso interno para conferir arquivos CADOC em XML. Você seleciona os arquivos, escolhe a versão das regras e recebe os resultados da análise, com as inconsistências encontradas e as verificações que ficaram pendentes. Os relatórios podem ser baixados em PDF e JSON, e as análises ficam salvas no histórico local.
 
-## Estado atual
+O projeto organiza as avaliações pelas 12 dimensões de qualidade da RC 18/2025 e usa o DAMA-DMBOK como referência para a gestão dos dados. As regras ficam fora do código e têm versões próprias.
 
-O **nível 1 está implementado para o CADOC 8011, leiaute v01**: seleção, validação, banco local, histórico e PDF, pela interface ou pela linha de comando.
+## O que já funciona
 
-- 31 regras externas versionadas: 26 verificações locais e 5 dependentes de fontes auxiliares.
-- Leitura segura do XML, validação pelo XSD fornecido, formatos, esferas e CNPJs únicos, equação de saldos e seis conciliações por esfera.
-- Regras cumulativas: nas divergências comparáveis, aplica-se a restrição mais estrita.
-- Resultados filtráveis por dimensão, severidade e estado, com fontes, evidências, versões e hashes.
-- SQLite local com lotes, XMLs, auxiliares, execuções, regras, achados e PDFs.
-- Relatório PDF e JSON, histórico após reinício e reexecução com o snapshot original.
-- Cadastro de regras adicionais, edição de rascunhos, revisão e publicação de novas versões pela GUI.
+O **nível 1 está implementado para o CADOC 8011, leiaute v01**. Hoje, é possível:
 
-**Fora do nível 1:** consulta à Receita/CRD, leitura e conciliação do conteúdo dos auxiliares, comparação com o mês anterior e governança institucional. O pacote original permanece identificado como desenvolvimento até que uma pessoa registre a revisão de uma nova versão. A entrega não simula revisão pelo responsável do reporte nem certificação regulatória.
+- Conferir a estrutura do XML pelo XSD, os formatos dos campos, a unicidade de esferas e CNPJs, a equação de saldos e seis conciliações por esfera.
+- Consultar os resultados por dimensão, severidade e estado, com a fonte e a evidência de cada verificação.
+- Salvar arquivos, resultados e relatórios em um banco SQLite local.
+- Consultar análises anteriores e executá-las novamente com as mesmas entradas e regras.
+- Cadastrar regras adicionais, revisar rascunhos e publicar novas versões pela interface.
 
-As decisões, referências por célula e a cobertura estão em [docs/8011.md](docs/8011.md).
+O pacote do 8011 reúne **31 regras: 26 locais e 5 que dependem de fontes auxiliares**. Os documentos auxiliares já podem ser anexados, mas seu conteúdo ainda não é analisado. Consultas à Receita/CRD e comparações com o mês anterior fazem parte das próximas etapas. Quando falta uma fonte necessária, a verificação fica pendente.
 
-## Instalação
+A [documentação do 8011](docs/8011.md) detalha as regras, as referências da planilha e as decisões tomadas quando as fontes divergem.
 
-Requisito: Python 3.10 ou superior. Na raiz do projeto:
+## Como usar
+
+Você precisa de Python 3.10 ou superior. Na pasta do projeto, crie o ambiente e instale as dependências:
 
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
-No Windows, use `py` para criar o ambiente e `.venv\Scripts\python.exe` nos comandos seguintes. A instalação baixa as dependências; as análises são executadas sem acesso externo.
+No Windows, use `py` no lugar de `python3` e `.venv\Scripts\python.exe` nos comandos seguintes. A instalação precisa de internet; as análises funcionam localmente, sem consultas externas.
 
-## Interface local
+Inicie a interface:
 
 ```bash
 .venv/bin/python scripts/preview.py
 ```
 
-Abra **http://127.0.0.1:8765**, selecione os XMLs, a versão de regras e clique em **Iniciar análise**. O resultado mostra achados e pendências, com filtros por dimensão, severidade e estado. **Baixar PDF**, **Baixar JSON** e **XML original** ficam disponíveis no resultado e no histórico.
+Abra **http://127.0.0.1:8765** no navegador:
 
-Os auxiliares são anexados ao lote com nome, tamanho e hash, mas seu conteúdo ainda não é analisado. O banco é criado automaticamente em `data/db/cadoc_dd.sqlite3`. XMLs e PDFs ficam armazenados como BLOBs no próprio SQLite, na mesma transação dos resultados. Recarregar a página limpa a seleção; as análises salvas continuam no **Histórico**.
+1. Selecione os XMLs e, se necessário, anexe os documentos auxiliares.
+2. Escolha a versão das regras e clique em **Iniciar análise**.
+3. Confira as inconsistências e pendências. Use os filtros para localizar os resultados que precisa revisar.
+4. Baixe o PDF, o JSON ou o XML original. Esses arquivos também ficam disponíveis no **Histórico**.
 
-**Reexecutar mesma versão** usa o XML, as regras, o XSD, o catálogo e a competência corrente preservados. Gera uma nova execução vinculada à anterior. Os resultados das verificações são reproduzíveis; IDs, instantes e PDF da nova execução são próprios. Reexecução é recusada se a versão do motor mudou.
+Abra a interface por esse endereço, em vez de abrir o HTML diretamente. Para usar outra porta, acrescente `--port 8766` ao comando. Para encerrar o servidor, pressione `Ctrl+C` no terminal.
 
-Para um ambiente separado, use `--data-dir /caminho/pasta`. A pasta contém o banco e as cópias JSON dos cadastros. Para copiar o ambiente manualmente, encerre o servidor e copie a pasta inteira. Autenticação e controles institucionais de acesso permanecem no nível 3.
+### Histórico e armazenamento
 
-O servidor escuta somente em `127.0.0.1`, exige origem local para a análise e serve apenas rotas explícitas. Para outra porta, use `--port 8766`. Para encerrar, pressione `Ctrl+C`. Abra a interface pelo servidor, não diretamente pelo HTML.
+O banco é criado automaticamente em `data/db/cadoc_dd.sqlite3` e guarda os XMLs, os auxiliares, os resultados e os PDFs. Recarregar a página limpa a seleção de arquivos, mas mantém as análises salvas.
 
-## Linha de comando
+A opção **Reexecutar mesma versão** recupera o XML, as regras, o XSD, o catálogo de dimensões e o contexto de competência da análise original. Ela cria uma nova execução vinculada à anterior, sem substituir o histórico. Essa opção exige a mesma versão do motor usada na primeira análise.
+
+Para guardar os dados em outra pasta, use `--data-dir /caminho/pasta`. Para fazer uma cópia do ambiente, encerre o servidor e copie a pasta de dados inteira.
+
+O servidor aceita conexões apenas em `127.0.0.1`. O controle de acesso por usuário está previsto no nível 3.
+
+## Como cadastrar regras
+
+As regras do 8011 estão em [rules/releases/8011/1.0.0](rules/releases/8011/1.0.0). O arquivo `manifest.json` descreve a versão, as fontes e a cobertura do pacote. O `rules.json` define as verificações, os parâmetros, as tolerâncias e as dependências.
+
+Para criar uma nova versão pela interface:
+
+1. Em **Catálogo de regras**, escolha o pacote de origem, informe uma versão maior e clique em **Criar rascunho**.
+2. Clique em **Nova regra adicional** e preencha os campos, incluindo operador, parâmetros JSON, dimensão, severidade e fonte.
+3. Clique em **Salvar regra**. Você pode editar ou remover as regras adicionais enquanto o pacote estiver em rascunho.
+4. Confira as regras e suas fontes, informe o revisor e a justificativa, confirme a revisão e publique.
+5. Selecione a nova versão na próxima análise.
+
+**Em divergências comparáveis, vale a regra mais estrita.** As regras herdadas do pacote de origem são preservadas; as novas restrições se somam às existentes. O motor valida o cadastro pelo [contrato de regras](rules/engine.schema.json) e não executa código incluído nos arquivos de regras.
+
+Cada análise guarda uma cópia das regras e referências utilizadas. Uma versão registrada não pode ser substituída por outro conteúdo, e as análises anteriores permanecem como foram executadas.
+
+O SQLite mantém o cadastro usado pelo programa. As pastas `data/rules/drafts/` e `data/rules/releases/<hash>/` recebem cópias JSON para consulta; editar essas cópias manualmente não altera o cadastro.
+
+A revisão registra o nome informado pelo usuário local. O pacote original continua marcado como desenvolvimento, e a revisão de uma nova versão deve ser feita pelo responsável pelo reporte. Autenticação e separação entre quem cadastra e quem aprova estão previstas no nível 3.
+
+## Uso pela linha de comando
+
+Para analisar um arquivo:
 
 ```bash
 .venv/bin/python scripts/analyze.py caminho/arquivo.xml
 ```
 
-Para fixar o contexto temporal e salvar o resultado:
+Para informar a competência corrente usada nas verificações e exportar os relatórios:
 
 ```bash
 .venv/bin/python scripts/analyze.py caminho/arquivo.xml \
@@ -60,144 +91,114 @@ Para fixar o contexto temporal e salvar o resultado:
   --pdf data/reports/resultado-8011.pdf
 ```
 
-Os destinos JSON e PDF devem ser novos; a CLI recusa sobrescrever arquivos. A análise e o PDF são sempre persistidos no banco, mesmo sem exportação para arquivos separados. Sem `--output`, o JSON é escrito na saída padrão. `--data-dir` seleciona o banco local. `--package` aceita um diretório de pacote; uma versão já registrada com outro conteúdo é recusada.
+Escolha nomes de saída que ainda não existam: o programa não sobrescreve arquivos. A análise e o PDF ficam salvos no banco mesmo sem exportação. Sem `--output`, o JSON aparece no terminal.
+
+A opção `--data-dir` escolhe a pasta de dados, e `--package` permite indicar a pasta de um pacote de regras. O programa recusa um pacote cujo ID e versão já estejam cadastrados com outro conteúdo.
 
 | Código de saída | Significado |
 | --- | --- |
-| 0 | Sem erros bloqueantes no escopo executado; verificar possíveis alertas no JSON |
+| 0 | Nenhum erro bloqueante nas verificações executadas; ainda pode haver alertas no JSON |
 | 1 | Inconsistências encontradas |
 | 2 | Erro de entrada, configuração ou execução |
-| 3 | Evidências pendentes, documento não suportado ou competência fora da cobertura |
+| 3 | Evidência pendente, documento não suportado ou competência fora da cobertura |
 
-A amostra fornecida usa `201903`, enquanto a planilha indica cobertura do leiaute a partir de `202104`. Ela passa no XSD e nas equações/conciliações, mas retorna `outside_package_scope`, além de cinco pendências externas. Isso não prova que o documento 8011 era inativo em 2019.
-
-## Regras versionadas fora do código
-
-O pacote executável está em [rules/releases/8011/1.0.0](rules/releases/8011/1.0.0). O `manifest.json` identifica a versão, a cobertura, as fontes e seus hashes; o `rules.json` contém verificações, campos, parâmetros, fórmulas, tolerâncias, severidades e dependências.
-
-O [contrato do motor](rules/engine.schema.json) valida os parâmetros de cada operador. O carregador rejeita contratos inválidos, operadores desconhecidos, IDs repetidos, dependências ausentes e alterações do XSD que não correspondam ao hash declarado. O motor não executa código Python, JavaScript ou SQL proveniente de regras.
-
-Cada resultado contém um snapshot autossuficiente: regras, contrato, XSD e catálogo de dimensões. O SQLite impede reutilizar o mesmo ID/versão com conteúdo diferente. As análises antigas não são reescritas. O pacote demonstrativo `rules/releases/0.1.0` permanece como histórico e não é executado.
-
-### Cadastrar e revisar regras
-
-1. Em **Catálogo de regras**, escolha o pacote de origem, informe uma versão maior e clique em **Criar rascunho**.
-2. Selecione **Nova regra adicional**. Preencha ID, versão, descrição, dimensão, severidade, operador, parâmetros JSON, dependências, mensagem e fonte.
-3. Clique em **Salvar regra**. O servidor valida o contrato, os seletores e as dependências. Regras adicionais do rascunho podem ser editadas ou removidas.
-4. Confira o pacote completo e as fontes. Informe revisor e justificativa, confirme a revisão e publique.
-5. Selecione a nova versão na tela de análise. O PDF identifica a versão e a revisão registrada.
-
-Regras herdadas não podem ser afrouxadas, removidas ou reclassificadas. Restrições adicionais são cumulativas. Isso preserva a política de aplicar a condição mais estrita sem tentar inferir equivalência entre expressões arbitrárias. O controle de revisão usa o nome informado pelo operador local; autenticação e segregação de funções pertencem ao nível 3.
-
-Os rascunhos são espelhados em `data/rules/drafts/`; versões revisadas, em `data/rules/releases/<hash>/`. O cadastro transacional e os snapshots registrados no SQLite são a referência para execução e histórico. Editar manualmente essas cópias exportadas não altera uma versão registrada. Falha de exportação JSON é informada sem perder o cadastro no banco.
-
-Falta de fonte, pré-requisito inválido e erro técnico são estados explícitos. Nenhum deles é interpretado como aprovação. O mapeamento das regras às dimensões e áreas DAMA é uma classificação do projeto.
+O XML de exemplo tem competência `201903`, anterior à cobertura indicada na planilha (`202104`). Por isso, ele retorna `outside_package_scope` e cinco pendências externas, embora passe no XSD e nas verificações de saldos e conciliações. Esse resultado se refere à cobertura do pacote disponível.
 
 ## Roadmap
 
 ### Nível 1 — Validação automática
 
-**Implementado no escopo 8011/v01.**
+**Implementado para o 8011/v01.** O fluxo vai da seleção do XML ao relatório salvo no histórico.
 
-- Leitura segura, identificação dentro do escopo, XSD e motor declarativo.
-- Testes de fronteira, documentos inconsistentes e falhas de persistência.
-- Cadastro de regras adicionais e revisão local pela GUI, preservando restrições herdadas.
-- SQLite com lotes, documentos, execuções, snapshots, resultados e evidências.
-- PDF e JSON com escopo, cobertura das dimensões, achados e limitações.
-- Histórico e reexecução com as mesmas entradas e versões.
-
-**Critério técnico atendido:** o 8011 percorre seleção, validação, persistência e PDF. Os testes exercitam também a publicação revisada de regras e a reprodução dos resultados. A revisão do conteúdo regulatório pelo responsável real do reporte é registrada quando essa pessoa operar o fluxo; não foi inventada pela aplicação.
+- Ler o XML e validar sua estrutura, seus campos e suas conciliações internas.
+- Aplicar regras externas e versionadas, preservando a restrição mais estrita.
+- Cadastrar regras adicionais e registrar a revisão local pela interface.
+- Salvar documentos, regras utilizadas, resultados e evidências em SQLite.
+- Gerar PDF e JSON e permitir a reexecução de análises anteriores.
+- Testar documentos válidos, inconsistências e falhas de gravação.
 
 ### Nível 2 — Validação cruzada
 
-- Ampliar as conciliações internas já disponíveis para documentos, fontes e competências diferentes.
-- Importar bases auxiliares com origem, versão, chaves, unidades e período identificados.
-- Implementar comparação entre mês atual e anterior, incluindo A001.
-- Incorporar cadastro de CNPJs, remessas esperadas e demais fontes necessárias sem aprovação por ausência de evidência.
-- Configurar equivalências, tolerâncias e materialidade nas regras; incluir reconciliações no PDF.
-- Avaliar separadamente a extração de tabelas de PDF; anexar um documento não comprova seu conteúdo automaticamente.
+A próxima etapa é conferir o CADOC com outras fontes e competências.
 
-**Critério de conclusão:** cruzamentos reproduzem diferenças conhecidas e identificam fontes ausentes ou incompatíveis, sem falsos resultados de aprovação.
+- Ler bases auxiliares, identificando origem, versão, chaves, unidades e período.
+- Comparar o mês atual com o anterior, incluindo a regra A001.
+- Usar cadastros de CNPJs, remessas esperadas e outras fontes necessárias às regras.
+- Configurar equivalências, tolerâncias e materialidade e apresentar as diferenças no PDF.
+- Avaliar a extração de tabelas de documentos PDF.
+
+Este nível estará concluído quando os cruzamentos identificarem diferenças conhecidas e apontarem fontes ausentes ou incompatíveis como pendências.
 
 ### Nível 3 — Governança
 
-- Definir responsáveis pelo dado, revisores e aprovadores.
-- Manter glossário, dicionário de dados, metadados e linhagem.
-- Implantar aprovação, publicação e substituição de regras com trilha de auditoria.
-- Registrar exceções, revisão humana, planos de ação e resolução de achados.
-- Organizar evidências documentais para dimensões que não dependem apenas do XML.
-- Monitorar cobertura e reincidência; definir acesso, retenção, backup e restauração.
+Esta etapa organiza as responsabilidades e o acompanhamento das análises.
 
-**Critério de conclusão:** cada avaliação e mudança de regra pode ser reconstruída com autoria, aprovação, fontes, evidências e versão.
+- Definir responsáveis pelos dados, revisores e aprovadores, com controle de acesso.
+- Manter glossário, dicionário de dados e registro da origem e das transformações dos dados.
+- Registrar quem propôs, aprovou e publicou cada mudança de regra.
+- Acompanhar exceções, revisões humanas, planos de ação e resolução de inconsistências.
+- Reunir evidências documentais e acompanhar a cobertura das dimensões e a reincidência dos problemas.
+- Definir retenção, backup e restauração dos dados.
 
-## RC 18/2025 e DAMA
+Este nível estará concluído quando for possível reconstruir cada avaliação e mudança de regra, identificando responsáveis, aprovações, fontes e versões.
 
-As 12 dimensões constam do [catálogo](rules/catalogs/dimensions.json): acessibilidade, acurácia, adaptabilidade, clareza, comparabilidade, completude, confiabilidade, consistência, integridade, rastreabilidade, relevância e tempestividade. A referência é o art. 2º, § 2º, da [RC 18/2025 — Banco Central](https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?numero=18&tipo=Resolu%C3%A7%C3%A3o+Conjunta).
+## Referências de qualidade
 
-O [DAMA-DMBOK](https://dama.org/learning-resources/dama-data-management-body-of-knowledge-dmbok/) orienta a gestão de dados. Sua aplicação no projeto inclui qualidade (regras e achados), governança (responsabilidades e aprovações), metadados (catálogo e linhagem), integração (conciliações), documentos (evidências), segurança (acesso e retenção) e operações (SQLite e backup).
+As dimensões usadas pelo projeto são acessibilidade, acurácia, adaptabilidade, clareza, comparabilidade, completude, confiabilidade, consistência, integridade, rastreabilidade, relevância e tempestividade. Elas estão no [catálogo de dimensões](rules/catalogs/dimensions.json), com referência ao art. 2º, § 2º, da [RC 18/2025 — Banco Central](https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?numero=18&tipo=Resolu%C3%A7%C3%A3o+Conjunta).
 
-O XML isolado não comprova todas as dimensões. Os resultados do motor devem ser avaliados junto ao escopo, às fontes disponíveis e aos controles da instituição.
+O [DAMA-DMBOK](https://dama.org/learning-resources/dama-data-management-body-of-knowledge-dmbok/) orienta a organização das regras de qualidade, dos metadados, das evidências e das responsabilidades previstas no roadmap. A associação entre regras, dimensões e áreas DAMA é uma classificação do projeto.
 
-## Estrutura
+As verificações automáticas apoiam a revisão do reporte. A avaliação completa também depende das fontes disponíveis, das evidências documentais e dos controles da instituição.
+
+## Estrutura do projeto
 
 ```text
 cadoc-dd/
 ├── README.md
-├── requirements.txt
-├── ui/                              # Seleção, análise e apresentação dos resultados
+├── requirements.txt                # Dependências para executar o programa
+├── requirements-dev.txt            # Dependências para os testes
+├── ui/                             # Interface no navegador
 ├── scripts/
-│   ├── preview.py                   # GUI, API local, histórico e cadastros
-│   └── analyze.py                   # CLI de análise e exportação JSON
+│   ├── preview.py                  # Servidor local e API
+│   └── analyze.py                  # Análise pela linha de comando
 ├── src/cadoc_dd/
-│   ├── application/                 # Motor puro e workflow persistido
-│   ├── ingestion/xml_reader.py      # Leitura XML segura
-│   ├── validation/xsd.py            # XSD local
-│   ├── rule_engine/
-│   │   ├── package.py               # Contrato, dependências e snapshots
-│   │   ├── catalog.py               # Rascunhos e revisão local
-│   │   └── operators.py             # Operadores genéricos
-│   ├── analysis/                    # Reservado à evolução das análises
-│   ├── reporting/pdf.py             # PDF a partir do resultado
-│   └── persistence/store.py         # SQLite, artefatos e transações
+│   ├── application/                # Coordenação das análises
+│   ├── ingestion/                  # Leitura dos XMLs
+│   ├── validation/                 # Validação por XSD
+│   ├── rule_engine/                # Execução e cadastro das regras
+│   ├── analysis/                   # Reservado para novas análises
+│   ├── reporting/                  # Geração de PDF
+│   └── persistence/                # Armazenamento em SQLite
 ├── rules/
-│   ├── engine.schema.json           # Contrato executável v2
-│   ├── rule.schema.json             # Contrato demonstrativo original
-│   ├── catalogs/dimensions.json
-│   └── releases/
-│       ├── 0.1.0/                   # Exemplo histórico não executável
-│       └── 8011/1.0.0/              # Manifesto e regras do 8011
-├── schemas/cadocs/8011/v01/          # XSD original fornecido
-├── database/migrations/             # Migração inicial do banco
-├── templates/reports/               # Reservado aos templates PDF
-├── data/                            # Dados locais ignorados pelo Git
-│   ├── db/                          # SQLite com XMLs e PDFs
-│   └── rules/                       # Cópias JSON de rascunhos e versões
-├── docs/
-│   ├── architecture.md
-│   ├── 8011.md                      # Cobertura e decisões sobre divergências
-│   └── sources/8011/                # Planilha original e células extraídas
-└── tests/
-    ├── fixtures/8011/               # XML de exemplo original
-    ├── test_engine_8011.py
-    ├── test_http.py
-    ├── test_level1.py               # Persistência, PDF e cadastro
-    └── browser_level1.py            # Fluxo completo em Chromium
+│   ├── engine.schema.json          # Formato aceito pelo motor de regras
+│   ├── catalogs/                   # Catálogo de dimensões
+│   └── releases/8011/1.0.0/         # Pacote inicial do 8011
+├── schemas/cadocs/8011/v01/         # XSD fornecido
+├── database/migrations/            # Estrutura do banco
+├── templates/reports/              # Reservado para modelos de relatório
+├── data/                           # Dados locais, fora do Git
+│   ├── db/                         # Banco com documentos e resultados
+│   └── rules/                      # Cópias JSON dos cadastros
+├── docs/                           # Arquitetura, fontes e decisões sobre regras
+└── tests/                          # Testes e arquivos de exemplo
 ```
 
-## Verificação
+Os detalhes dos componentes estão na [documentação de arquitetura](docs/architecture.md).
+
+## Como rodar os testes
+
+Instale as dependências de desenvolvimento e execute:
 
 ```bash
 .venv/bin/python -m pip install -r requirements-dev.txt
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-Teste opcional no navegador, com banco temporário e regras fictícias:
+Os testes verificam as regras do 8011, a leitura segura dos XMLs, o cadastro de regras, a gravação no banco, os relatórios e as rotas da interface. Incluem casos como diferenças de um centavo, duplicidades, datas inválidas e falhas de persistência.
+
+Para testar também o fluxo no navegador, com banco temporário e regras fictícias:
 
 ```bash
 .venv/bin/python -m playwright install chromium
 .venv/bin/python tests/browser_level1.py
 ```
-
-Os testes cobrem o exemplo recebido, diferenças de um centavo, seis totalizações, ajustes negativos, CNPJ numérico, duplicidades, datas, codificações, limite de tamanho, DTD/entidades, contratos inválidos e rotas HTTP. Os testes do handler HTTP usam requisições em memória, sem abrir uma porta.
-
-A arquitetura e os limites das próximas camadas estão em [docs/architecture.md](docs/architecture.md).
