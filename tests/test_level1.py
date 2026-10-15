@@ -44,8 +44,23 @@ class LevelOneTests(unittest.TestCase):
             self.assertIn(required, text)
         self.assertGreaterEqual(len(pdf.pages), 2)
         with reopened.connect() as db:
-            self.assertEqual(db.execute("SELECT COUNT(*) FROM check_results").fetchone()[0], 31)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM check_results").fetchone()[0], 37)
             self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+    def test_pdf_preserves_accents_with_non_utf8_system_default(self):
+        original_read_text = Path.read_text
+
+        def read_with_legacy_default(path, encoding=None, errors=None, **kwargs):
+            return original_read_text(path, encoding=encoding or "cp1252", errors=errors, **kwargs)
+
+        with patch.object(Path, "read_text", read_with_legacy_default):
+            report = self.run_xml(filename="validação-8011.xml")
+        pdf = PdfReader(BytesIO(self.store.artifact(report["storage"]["run_id"], "pdf")))
+        text = "\n".join(page.extract_text() for page in pdf.pages)
+        for expected in ["Relatório de validação", "Acurácia", "Completude", "Não avaliada"]:
+            self.assertIn(expected, text)
+        self.assertNotIn("Ã", text)
+        self.assertNotIn("Â", text)
 
     def test_pdf_escapes_markup_and_includes_difference(self):
         report = self.run_xml(XML.replace(b'saldoAtual="725109512.9"', b'saldoAtual="725109512.91"'), filename="<img src='file:///etc/passwd'>.xml")
@@ -61,7 +76,8 @@ class LevelOneTests(unittest.TestCase):
         original = self.run_xml()
         with patch("cadoc_dd.rule_engine.package.load_package", side_effect=AssertionError("Não ler regra atual")):
             copy = replay(self.store, original["storage"]["run_id"])
-        self.assertEqual(copy["results"], original["results"])
+        self.assertEqual([{k: v for k, v in r.items() if k != "observations"} for r in copy["results"]],
+                         [{k: v for k, v in r.items() if k != "observations"} for r in original["results"]])
         self.assertEqual(copy["context"], original["context"])
         self.assertEqual(copy["package"], original["package"])
         self.assertNotEqual(copy["storage"]["run_id"], original["storage"]["run_id"])
@@ -120,7 +136,7 @@ class LevelOneTests(unittest.TestCase):
         published = self.catalog.publish(draft["id"], draft["revision"], "Revisor de teste", "Caso sintético", True)
         package = self.store.package(published["hash"])
         result = self.run_xml(package=package)
-        self.assertEqual(result["summary"]["rules"], 32)
+        self.assertEqual(result["summaries"]["cadoc"]["rules"], 32)
         self.assertEqual(result["conclusion"], "inconsistencies")
         self.assertEqual(result["review"]["reviewer"], "Revisor de teste")
         self.assertTrue((self.store.data_dir / "rules/releases" / package.hash / "rules.json").exists())

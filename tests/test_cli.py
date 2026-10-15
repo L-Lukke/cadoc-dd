@@ -12,6 +12,19 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class CliTests(unittest.TestCase):
+    def test_cli_4010_automatic_and_explicit_package(self):
+        with TemporaryDirectory() as directory:
+            args = [sys.executable, str(ROOT / "scripts/analyze.py"), str(ROOT / "examples/4010/4010_valido_202609.xml"), "--data-dir", directory, "--current-period", "202610"]
+            for extra in [[], ["--package", str(ROOT / "rules/releases/4010/1.0.0")]]:
+                with self.subTest(extra=extra):
+                    process = subprocess.run(args + extra, capture_output=True, text=True, encoding="utf-8")
+                    self.assertEqual(process.returncode, 3, process.stderr)
+                    report = json.loads(process.stdout)
+                    self.assertEqual(report["package"]["id"], "cadoc-4010-v1")
+                    self.assertEqual(report["summary"]["failed"], 0)
+                    self.assertEqual(report["summaries"]["global"]["passed"], 6)
+                    self.assertEqual(report["provenance"]["entry_point"], "cli")
+
     def test_cli_saves_database_pdf_json_and_does_not_overwrite(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)

@@ -9,8 +9,9 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
 
-TEMPLATE_VERSION = "1.0.0"
+TEMPLATE_VERSION = "1.2.1"
 STATUS = {"passed": "Sem achados", "failed": "Inconsistência", "not_evaluated": "Não avaliada", "error": "Erro de execução"}
+SEVERITY = {"error": "Bloqueante", "warning": "Alerta"}
 CONCLUSIONS = {"pending_evidence": "Evidências pendentes", "inconsistencies": "Inconsistências encontradas", "outside_package_scope": "Competência fora da cobertura", "unsupported_document": "Documento não suportado", "execution_error": "Erro de execução", "warnings": "Alertas", "passed_in_scope": "Aprovado no escopo avaliado"}
 
 
@@ -41,32 +42,45 @@ def create_pdf(report):
         story.append(p(f"{label}: {value}"))
     if storage.get("replay_of"):
         story.append(p("Reexecução de: " + storage["replay_of"]))
+    if report.get("global_package"):
+        global_package = report["global_package"]
+        story.append(p(f"Regras globais: {global_package['id']} v{global_package['version']} / {global_package['status']}"))
+        story.append(p(f"Origem do relatório: {report['provenance']['report_origin']} | Canal: {report['provenance']['entry_point']}"))
     if report.get("review"):
         review = report["review"]
         story.append(p(f"Revisão local: {review['reviewer']} | Justificativa: {review['reason']}"))
-    title("Escopo e limitações")
-    story.append(p("Validação local do 8011 pelas regras cadastradas. Ausência de achados não certifica conformidade integral com a RC 18/25. A classificação DAMA/dimensões é do projeto. A cobertura das dimensões é parcial."))
-    for limit in package["snapshot"]["manifest"]["limitations"]:
-        story.append(p(limit))
-    if report["applicability"] != "in_scope":
-        story.append(p("O leiaute do arquivo não foi identificado dentro da cobertura deste pacote. Resultados são diagnósticos e não validam leiaute histórico ou desconhecido."))
     summary = report["summary"]
     story.append(p(f"Regras: {summary['rules']}; sem achados: {summary['passed']}; com inconsistência: {summary['failed']}; não avaliadas: {summary['not_evaluated']}; erros técnicos: {summary['errors']}; alertas: {summary['warnings']}."))
+    if report.get("summaries"):
+        story.append(p(f"Composição: {report['summaries']['cadoc']['rules']} regras do CADOC e {report['summaries']['global']['rules']} regras globais."))
     title("Cobertura das 12 dimensões")
     rows = [["Dimensão", "Regras", "Resultado das verificações"]]
     for item in report["coverage"]:
         state = "; ".join(f"{STATUS.get(k, k)}: {v}" for k, v in item["counts"].items()) or "Não avaliada — sem regras neste pacote"
         rows.append([item["name"], item["rules"], state])
     table(rows, [115, 40, 350])
-    title("Verificações executadas")
-    table([["Regra / versão", "Severidade", "Estado", "Ocorrências"]] + [[f"{r['id']} / {r['version']}", r["severity"], STATUS[r["status"]], r["occurrences"]] for r in report["results"]], [245, 65, 125, 70])
+    title("Resultados das verificações")
+    story.append(p("O resultado indica a situação da verificação. O impacto se aplica apenas quando há inconsistência; regras sem achados ou não avaliadas não contam como falhas.", small))
+    dimension_names = {item["id"]: item["name"] for item in report["coverage"]}
+    table([["Regra / versão", "Dimensão", "Resultado", "Impacto se falhar", "Ocorrências"]] + [
+        [f"{r['id']} / {r['version']}", dimension_names.get(r["dimension"], r["dimension"]),
+         STATUS[r["status"]], SEVERITY[r["severity"]], r["occurrences"]]
+        for r in report["results"]
+    ], [180, 90, 85, 90, 60])
+    observations = [r for r in report["results"] if r.get("observations")]
+    if observations:
+        title("Evidências dos controles globais")
+        for rule in observations:
+            story.append(p(f"{rule['id']} — {rule['title']} ({STATUS[rule['status']]})"))
+            for observation in rule["observations"]:
+                story.append(p(f"{observation['path']}: {observation['observed']}", small))
     title("Achados e pendências")
     pending = [r for r in report["results"] if r["status"] != "passed"]
     if not pending:
         story.append(p("Nenhum achado no escopo executado."))
     for rule in pending:
         title(f"{rule['id']} — {rule['title']}")
-        story.append(p(f"{STATUS[rule['status']]} | {rule['severity']} | {rule['dimension']} | DAMA: {rule['dama_area']}"))
+        story.append(p(f"{STATUS[rule['status']]} | Impacto se falhar: {SEVERITY[rule['severity']]} | {rule['dimension']} | DAMA: {rule['dama_area']}"))
         story.append(p(rule["message"]))
         for evidence in rule["evidence"]:
             story.append(p(f"Local: {evidence['path']}\nEsperado: {evidence['expected']}\nObservado: {evidence['observed']}" + (f"\nDiferença: {evidence['difference']}" if "difference" in evidence else ""), small))
@@ -82,6 +96,8 @@ def create_pdf(report):
     title("Rastreabilidade")
     for label, value in [("XML SHA-256", info["sha256"]), ("Pacote SHA-256", package["sha256"]), ("XSD SHA-256", package["snapshot"]["manifest"]["xsd"]["sha256"])]:
         story.append(p(f"{label}: {value}", small))
+    if report.get("global_package"):
+        story.append(p(f"Pacote global SHA-256: {report['global_package']['sha256']}", small))
     story.append(p("O JSON da execução contém o snapshot completo das regras, do contrato, do XSD e do catálogo. Este PDF foi gerado a partir do mesmo resultado persistido.", small))
 
     def footer(canvas, doc):
@@ -91,6 +107,6 @@ def create_pdf(report):
         canvas.drawRightString(A4[0] - 45, 25, f"Página {doc.page}")
         canvas.restoreState()
 
-    doc = SimpleDocTemplate(output, pagesize=A4, rightMargin=45, leftMargin=45, topMargin=40, bottomMargin=45, title="CADOC DD — Validação 8011", author="CADOC DD")
+    doc = SimpleDocTemplate(output, pagesize=A4, rightMargin=45, leftMargin=45, topMargin=40, bottomMargin=45, title=f"CADOC DD — Validação {package['snapshot']['manifest']['cadoc']}", author="CADOC DD")
     doc.build(story, onFirstPage=footer, onLaterPages=footer)
     return output.getvalue()

@@ -40,7 +40,7 @@ class EngineTests(unittest.TestCase):
     def test_local_success_does_not_approve_external_checks(self):
         result, rules = self.analyze()
         self.assertEqual(result["conclusion"], "pending_evidence")
-        self.assertEqual(result["summary"], {"rules":31,"passed":26,"failed":0,"not_evaluated":5,"errors":0,"warnings":0})
+        self.assertEqual(result["summaries"]["cadoc"], {"rules":31,"passed":26,"failed":0,"not_evaluated":5,"errors":0,"warnings":0})
         self.assertEqual(rules["A001"]["severity"], "warning")
         self.assertEqual(result["file"]["sha256"], sha256(VALID).hexdigest())
         self.assertIn("rules", result["package"]["snapshot"])

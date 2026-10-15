@@ -11,9 +11,12 @@ import re
 from jsonschema import Draft202012Validator
 from lxml import etree
 from cadoc_dd.validation.xsd import compile_schema
+from cadoc_dd.ingestion.xml_reader import InputError, read_xml
+from cadoc_dd.rule_engine.operators import OPERATORS
 
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_PACKAGE = ROOT / "rules/releases/8011/1.0.0"
+CONTRACTS = {"2.0.0": "engine.schema.json", "3.0.0": "engine-v3.schema.json"}
 
 
 class PackageError(ValueError):
@@ -39,13 +42,18 @@ class Package:
 
 def build_package(manifest, rules, *, contract=None, xsd_raw=None, catalog=None):
     """Valida antes da execução; pode reconstruir somente a partir do snapshot."""
+    if manifest.get("scope") == "global":
+        from cadoc_dd.rule_engine.global_rules import build_global_package
+        return build_global_package(manifest, rules, contract=contract, catalog=catalog)
     try:
         manifest, rules = deepcopy(manifest), deepcopy(rules)
-        contract = contract or json.loads((ROOT / "rules/engine.schema.json").read_text())
+        contract = contract or json.loads((ROOT / "rules" / CONTRACTS[manifest["schema_version"]]).read_text(encoding="utf-8"))
         Draft202012Validator(contract).validate({"manifest": manifest, "rules": rules})
         ids = set()
         probe = etree.XML(b'<documento><poupancaPorEsfera/><poupancaPorCnpj/></documento>').getroottree()
         for rule in rules:
+            if rule["operator"] not in OPERATORS:
+                raise PackageError(f"Operador não suportado: {rule['operator']}")
             if rule["id"] in ids:
                 raise PackageError(f"ID de regra duplicado: {rule['id']}")
             if not set(rule["depends_on"]).issubset(ids):
@@ -70,7 +78,7 @@ def build_package(manifest, rules, *, contract=None, xsd_raw=None, catalog=None)
         if digest(xsd_raw) != manifest["xsd"]["sha256"]:
             raise PackageError("Hash do XSD difere do manifesto.")
         schema = compile_schema(xsd_raw)
-        catalog = catalog or json.loads((ROOT / "rules/catalogs/dimensions.json").read_text())
+        catalog = catalog or json.loads((ROOT / "rules/catalogs/dimensions.json").read_text(encoding="utf-8"))
         snapshot = {"manifest": manifest, "rules": rules, "engine_contract": contract,
                     "xsd_base64": base64.b64encode(xsd_raw).decode(), "dimension_catalog": catalog}
         return Package(manifest, rules, schema, snapshot, digest(canonical(snapshot).encode()))
@@ -83,14 +91,46 @@ def build_package(manifest, rules, *, contract=None, xsd_raw=None, catalog=None)
 def load_package(directory=DEFAULT_PACKAGE):
     try:
         directory = Path(directory)
-        return build_package(json.loads((directory / "manifest.json").read_text()),
-                             json.loads((directory / "rules.json").read_text()))
+        return build_package(json.loads((directory / "manifest.json").read_text(encoding="utf-8")),
+                             json.loads((directory / "rules.json").read_text(encoding="utf-8")))
     except (OSError, ValueError) as exc:
         raise PackageError(str(exc)) from exc
 
 
 def from_snapshot(snapshot):
+    if snapshot["manifest"].get("scope") == "global":
+        return build_package(snapshot["manifest"], snapshot["rules"], contract=snapshot["engine_contract"],
+                             catalog=snapshot["dimension_catalog"])
     return build_package(snapshot["manifest"], snapshot["rules"],
                          contract=snapshot["engine_contract"],
                          xsd_raw=base64.b64decode(snapshot["xsd_base64"], validate=True),
                          catalog=snapshot["dimension_catalog"])
+
+
+def builtin_packages():
+    """Pacotes padrão por documento, cadastrados fora do código."""
+    registry = json.loads((ROOT / "rules/packages.json").read_text(encoding="utf-8"))
+    packages = {}
+    for code, relative in registry["packages"].items():
+        directory = (ROOT / relative).resolve()
+        if not directory.is_relative_to(ROOT / "rules/releases"):
+            raise PackageError("Pacotes devem estar na pasta rules/releases.")
+        package = load_package(directory)
+        if package.manifest["cadoc"] != code:
+            raise PackageError("CADOC do pacote difere do registro.")
+        packages[code] = package
+    if registry["default"] not in packages:
+        raise PackageError("Pacote padrão não cadastrado.")
+    return packages, registry["default"]
+
+
+def select_package(raw, packages=None, default=None):
+    if packages is None:
+        packages, default = builtin_packages()
+    try:
+        document = read_xml(raw)
+        code = document.tree.getroot().get("codigoDocumento")
+    except (InputError, UnicodeError):
+        code = None
+    # Mantém um diagnóstico persistível para XML inválido ou documento desconhecido.
+    return packages.get(code, packages[default])

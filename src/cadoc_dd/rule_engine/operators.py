@@ -5,6 +5,7 @@ from decimal import Decimal, localcontext
 import re
 
 from cadoc_dd.validation.xsd import validate_schema
+from cadoc_dd.ingestion.periods import normalize_period
 
 
 class NotEvaluated(ValueError):
@@ -82,10 +83,12 @@ def period(ctx, p):
     failures = []
     for node in nodes(ctx, p["selector"]):
         actual = required_value(node, p["attribute"])
-        if not re.fullmatch(r"[0-9]{4}(0[1-9]|1[0-2])", actual):
-            raise NotEvaluated("Competência inválida; comparação não executada.")
+        try:
+            comparable = normalize_period(actual, p.get("format", "YYYYMM"))
+        except ValueError as exc:
+            raise NotEvaluated("Competência inválida; comparação não executada.") from exc
         limit = ctx.current_period if p["limit"] == "$current_period" else p["limit"]
-        valid = actual >= limit if p["comparison"] == "gte" else actual <= limit
+        valid = comparable >= limit if p["comparison"] == "gte" else comparable <= limit
         if not valid:
             failures.append(issue(path_of(ctx, node, p["attribute"]), f"{p['comparison']} {limit}", actual))
     return failures

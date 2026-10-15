@@ -1,0 +1,513 @@
+[
+  {
+    "id": "LOCAL4010-ARQUIVO",
+    "version": "1.0.0",
+    "title": "Arquivo não vazio",
+    "severity": "error",
+    "dimension": "completude",
+    "dama_area": "Data Quality Management",
+    "operator": "non_empty",
+    "parameters": {},
+    "depends_on": [],
+    "sources": [
+      {
+        "file": "docs/4010.md",
+        "location": "Política local: entrada obrigatória"
+      }
+    ],
+    "message": "Arquivo não vazio"
+  },
+  {
+    "id": "LOCAL4010-XML",
+    "version": "1.0.0",
+    "title": "XML bem formado e seguro",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "xml_parse",
+    "parameters": {},
+    "depends_on": [
+      "LOCAL4010-ARQUIVO"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/4010/Leiaute_4010_xmlV1.pdf",
+        "location": "Seção 4, página impressa 7 (PDF 9)"
+      }
+    ],
+    "message": "XML bem formado e seguro"
+  },
+  {
+    "id": "LOCAL4010-VERSAO-XML",
+    "version": "1.0.0",
+    "title": "Declaração XML com versão 1.0",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "declaration",
+    "parameters": {
+      "attribute": "version",
+      "allowed": [
+        "1.0"
+      ]
+    },
+    "depends_on": [
+      "LOCAL4010-XML"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/4010/Leiaute_4010_xmlV1.pdf",
+        "location": "Seção 3.1.2(a), página impressa 5 (PDF 7)"
+      }
+    ],
+    "message": "Declaração XML com versão 1.0"
+  },
+  {
+    "id": "LOCAL4010-ENCODING",
+    "version": "1.0.0",
+    "title": "Codificação declarada UTF-8",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "declaration",
+    "parameters": {
+      "attribute": "encoding",
+      "allowed": [
+        "UTF-8"
+      ]
+    },
+    "depends_on": [
+      "LOCAL4010-XML"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/4010/Leiaute_4010_xmlV1.pdf",
+        "location": "Seções 3.1.2(a) e 4, páginas impressas 5 e 7 (PDF 7 e 9)"
+      }
+    ],
+    "message": "Codificação declarada UTF-8"
+  },
+  {
+    "id": "LOCAL4010-DOCUMENTO",
+    "version": "1.0.0",
+    "title": "Código de documento igual a 4010",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "attribute_pattern",
+    "parameters": {
+      "selector": "/documento",
+      "attribute": "codigoDocumento",
+      "pattern": "4010",
+      "description": "Código de documento igual a 4010"
+    },
+    "depends_on": [
+      "LOCAL4010-XML"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/4010/Leiaute_4010_xmlV1.pdf",
+        "location": "Seção 3.1.2(b), página impressa 5 (PDF 7); escopo solicitado: 4010"
+      }
+    ],
+    "message": "Código de documento igual a 4010"
+  },
+  {
+    "id": "LOCAL4010-XSD",
+    "version": "1.0.0",
+    "title": "Estrutura e tipos conforme XSD fornecido",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "xsd",
+    "parameters": {},
+    "depends_on": [
+      "LOCAL4010-XML"
+    ],
+    "sources": [
+      {
+        "file": "schemas/cadocs/4010/v1/XSD_4010_v0.xsd",
+        "location": "documento, tipoConta, tipoCodigoConta, tipoSaldo e pkConta"
+      }
+    ],
+    "message": "Estrutura e tipos conforme XSD fornecido"
+  },
+  {
+    "id": "LOCAL4010-CNPJ",
+    "version": "1.0.0",
+    "title": "Raiz CNPJ alfanumérica com 8 caracteres",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "attribute_pattern",
+    "parameters": {
+      "selector": "/documento",
+      "attribute": "cnpj",
+      "pattern": "[A-Za-z0-9]{8}",
+      "description": "Raiz CNPJ alfanumérica com 8 caracteres"
+    },
+    "depends_on": [
+      "LOCAL4010-DOCUMENTO"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/4010/Leiaute_4010_xmlV1.pdf",
+        "location": "Seção 3.1.2(c), página impressa 5 (PDF 7)"
+      }
+    ],
+    "message": "Raiz CNPJ alfanumérica com 8 caracteres"
+  },
+  {
+    "id": "LOCAL4010-DATA-BASE",
+    "version": "1.0.0",
+    "title": "Data-base no formato AAAA-MM",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "attribute_pattern",
+    "parameters": {
+      "selector": "/documento",
+      "attribute": "dataBase",
+      "pattern": "[0-9]{4}-(0[1-9]|1[0-2])",
+      "description": "Data-base no formato AAAA-MM"
+    },
+    "depends_on": [
+      "LOCAL4010-DOCUMENTO"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/4010/Leiaute_4010_xmlV1.pdf",
+        "location": "Seção 3.1.2(d) e exemplo da seção 4, páginas impressas 5 e 7 (PDF 7 e 9)"
+      }
+    ],
+    "message": "Data-base no formato AAAA-MM"
+  },
+  {
+    "id": "LOCAL4010-VIGENCIA",
+    "version": "1.0.0",
+    "title": "Competência a partir de janeiro de 2025",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "period",
+    "parameters": {
+      "selector": "/documento",
+      "attribute": "dataBase",
+      "comparison": "gte",
+      "limit": "202501",
+      "format": "YYYY-MM"
+    },
+    "depends_on": [
+      "LOCAL4010-DATA-BASE"
+    ],
+    "sources": [
+      {
+        "file": "schemas/cadocs/4010/v1/XSD_4010_v0.xsd",
+        "location": "documento/@dataBase: minInclusive=2025-01"
+      }
+    ],
+    "message": "Competência a partir de janeiro de 2025"
+  },
+  {
+    "id": "LOCAL4010-COMPETENCIA-FUTURA",
+    "version": "1.0.0",
+    "title": "Data-base não posterior à competência corrente",
+    "severity": "error",
+    "dimension": "tempestividade",
+    "dama_area": "Data Quality Management",
+    "operator": "period",
+    "parameters": {
+      "selector": "/documento",
+      "attribute": "dataBase",
+      "comparison": "lte",
+      "limit": "$current_period",
+      "format": "YYYY-MM"
+    },
+    "depends_on": [
+      "LOCAL4010-DATA-BASE"
+    ],
+    "sources": [
+      {
+        "file": "docs/4010.md",
+        "location": "Política local: não aceitar competência futura; não substitui a verificação de prazo"
+      }
+    ],
+    "message": "Data-base não posterior à competência corrente"
+  },
+  {
+    "id": "LOCAL4010-REMESSA",
+    "version": "1.0.0",
+    "title": "Tipo de remessa I ou S",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "attribute_pattern",
+    "parameters": {
+      "selector": "/documento",
+      "attribute": "tipoRemessa",
+      "pattern": "I|S",
+      "description": "Tipo de remessa I ou S"
+    },
+    "depends_on": [
+      "LOCAL4010-DOCUMENTO"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/4010/Leiaute_4010_xmlV1.pdf",
+        "location": "Seção 3.1.2(e), página impressa 5 (PDF 7)"
+      }
+    ],
+    "message": "Tipo de remessa I ou S"
+  },
+  {
+    "id": "LOCAL4010-CONTA",
+    "version": "1.0.0",
+    "title": "Código de conta com exatamente 10 dígitos",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "attribute_pattern",
+    "parameters": {
+      "selector": "/documento/contas/conta",
+      "attribute": "codigoConta",
+      "pattern": "[0-9]{10}",
+      "description": "Código de conta com exatamente 10 dígitos"
+    },
+    "depends_on": [
+      "LOCAL4010-DOCUMENTO"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/4010/Leiaute_4010_xmlV1.pdf",
+        "location": "Seção 4, diagrama e exemplo, página impressa 7 (PDF 9); XSD tipoCodigoConta"
+      }
+    ],
+    "message": "Código de conta com exatamente 10 dígitos"
+  },
+  {
+    "id": "LOCAL4010-CONTA-UNICA",
+    "version": "1.0.0",
+    "title": "Uma ocorrência por código de conta",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "unique",
+    "parameters": {
+      "selector": "/documento/contas/conta",
+      "attributes": [
+        "codigoConta"
+      ]
+    },
+    "depends_on": [
+      "LOCAL4010-CONTA"
+    ],
+    "sources": [
+      {
+        "file": "schemas/cadocs/4010/v1/XSD_4010_v0.xsd",
+        "location": "documento/contas: xs:key pkConta"
+      }
+    ],
+    "message": "Uma ocorrência por código de conta"
+  },
+  {
+    "id": "LOCAL4010-SALDO",
+    "version": "1.0.0",
+    "title": "Saldo sem sinal, até 16 inteiros e exatamente 2 decimais",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "attribute_pattern",
+    "parameters": {
+      "selector": "/documento/contas/conta",
+      "attribute": "saldo",
+      "pattern": "[0-9]{1,16}\\.[0-9]{2}",
+      "description": "Saldo sem sinal, até 16 inteiros e exatamente 2 decimais"
+    },
+    "depends_on": [
+      "LOCAL4010-DOCUMENTO"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/4010/Leiaute_4010_xmlV1.pdf",
+        "location": "Seções 3.2.2(b) e 4, páginas impressas 6 e 7 (PDF 8 e 9); interseção com tipoSaldo do XSD"
+      }
+    ],
+    "message": "Saldo fora da política estrita do pacote: 1 a 16 dígitos inteiros, ponto e duas casas, sem sinal. Ver decisão de divergência em docs/4010.md."
+  },
+  {
+    "id": "LOCAL4010-COSIF",
+    "version": "1.0.0",
+    "title": "Contas e saldos compatíveis com o COSIF",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "external",
+    "parameters": {
+      "reason": "Falta o elenco COSIF vigente para a competência e o segmento, incluindo dígitos verificadores, hierarquia e critérios de conciliação."
+    },
+    "depends_on": [
+      "LOCAL4010-DOCUMENTO"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/4010/Leiaute_4010_xmlV1.pdf",
+        "location": "Seções 2.1.1 e 3.2.2(a), páginas impressas 2 e 6 (PDF 4 e 8)"
+      }
+    ],
+    "message": "Contas e saldos compatíveis com o COSIF"
+  },
+  {
+    "id": "LOCAL4010-ABRANGENCIA",
+    "version": "1.0.0",
+    "title": "Todas as contas devidas informadas",
+    "severity": "error",
+    "dimension": "completude",
+    "dama_area": "Data Quality Management",
+    "operator": "external",
+    "parameters": {
+      "reason": "Falta o balancete de origem e a relação de contas devidas pela instituição; contas de saldo zero são opcionais."
+    },
+    "depends_on": [
+      "LOCAL4010-DOCUMENTO"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/4010/Leiaute_4010_xmlV1.pdf",
+        "location": "Seções 2.2 e 3.2, páginas impressas 4 e 6 (PDF 6 e 8)"
+      }
+    ],
+    "message": "Todas as contas devidas informadas"
+  },
+  {
+    "id": "LOCAL4010-HISTORICO-REMESSA",
+    "version": "1.0.0",
+    "title": "Inclusão ou substituição compatível com o histórico",
+    "severity": "error",
+    "dimension": "rastreabilidade",
+    "dama_area": "Data Quality Management",
+    "operator": "external",
+    "parameters": {
+      "reason": "Falta o histórico de aceite e rejeição no CRD para o CNPJ, documento e data-base. I é usado na primeira remessa ou após rejeição; S substitui uma remessa aceita."
+    },
+    "depends_on": [
+      "LOCAL4010-DOCUMENTO"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/4010/Leiaute_4010_xmlV1.pdf",
+        "location": "Seção 3.1.2(e), página impressa 5 (PDF 7)"
+      }
+    ],
+    "message": "Inclusão ou substituição compatível com o histórico"
+  },
+  {
+    "id": "LOCAL4010-SEQUENCIA",
+    "version": "1.0.0",
+    "title": "Remessas em sequência mensal",
+    "severity": "error",
+    "dimension": "comparabilidade",
+    "dama_area": "Data Quality Management",
+    "operator": "external",
+    "parameters": {
+      "reason": "Falta a situação da remessa da competência anterior e o início da obrigação da instituição."
+    },
+    "depends_on": [
+      "LOCAL4010-DOCUMENTO"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/4010/Leiaute_4010_xmlV1.pdf",
+        "location": "Seção 2.1.4, página impressa 2 (PDF 4)"
+      }
+    ],
+    "message": "Remessas em sequência mensal"
+  },
+  {
+    "id": "LOCAL4010-PRAZO",
+    "version": "1.0.0",
+    "title": "Entrega dentro do prazo",
+    "severity": "error",
+    "dimension": "tempestividade",
+    "dama_area": "Data Quality Management",
+    "operator": "external",
+    "parameters": {
+      "reason": "Faltam protocolo de envio e calendário de dias úteis aplicável. A data de análise não é a data de entrega."
+    },
+    "depends_on": [
+      "LOCAL4010-DOCUMENTO"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/4010/Leiaute_4010_xmlV1.pdf",
+        "location": "Seção 2.1.5, página impressa 3 (PDF 5)"
+      }
+    ],
+    "message": "Entrega dentro do prazo"
+  },
+  {
+    "id": "LOCAL4010-OBRIGATORIEDADE",
+    "version": "1.0.0",
+    "title": "Obrigatoriedade de envio da instituição",
+    "severity": "error",
+    "dimension": "relevancia",
+    "dama_area": "Data Quality Management",
+    "operator": "external",
+    "parameters": {
+      "reason": "Faltam cadastro da instituição, autorização, constituição do CNPJ e possíveis dispensas."
+    },
+    "depends_on": [
+      "LOCAL4010-DOCUMENTO"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/4010/Leiaute_4010_xmlV1.pdf",
+        "location": "Seções 2.1.2 e 2.1.3, página impressa 2 (PDF 4)"
+      }
+    ],
+    "message": "Obrigatoriedade de envio da instituição"
+  },
+  {
+    "id": "LOCAL4010-UNICAD",
+    "version": "1.0.0",
+    "title": "Responsáveis registrados no Unicad",
+    "severity": "error",
+    "dimension": "confiabilidade",
+    "dama_area": "Data Quality Management",
+    "operator": "external",
+    "parameters": {
+      "reason": "Falta evidência atualizada dos responsáveis pelos códigos 051 e 079 no Unicad."
+    },
+    "depends_on": [
+      "LOCAL4010-DOCUMENTO"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/4010/Leiaute_4010_xmlV1.pdf",
+        "location": "Seção 5, página impressa 7 (PDF 9)"
+      }
+    ],
+    "message": "Responsáveis registrados no Unicad"
+  },
+  {
+    "id": "LOCAL4010-CRD",
+    "version": "1.0.0",
+    "title": "Aceite e críticas de qualidade do CRD",
+    "severity": "error",
+    "dimension": "acuracia",
+    "dama_area": "Data Quality Management",
+    "operator": "external",
+    "parameters": {
+      "reason": "Faltam resultados de processamento e regras de qualidade consultáveis no CRD. A validação local não reproduz essas críticas."
+    },
+    "depends_on": [
+      "LOCAL4010-DOCUMENTO"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/4010/Leiaute_4010_xmlV1.pdf",
+        "location": "Seções 2.1.7 e 2.1.8, página impressa 3 (PDF 5)"
+      }
+    ],
+    "message": "Aceite e críticas de qualidade do CRD"
+  }
+]

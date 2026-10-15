@@ -1,26 +1,28 @@
 # CADOC DD
 
-O CADOC DD é uma ferramenta de uso interno para conferir arquivos CADOC em XML. Você seleciona os arquivos, escolhe a versão das regras e recebe os resultados da análise, com as inconsistências encontradas e as verificações que ficaram pendentes. Os relatórios podem ser baixados em PDF e JSON, e as análises ficam salvas no histórico local.
+O CADOC DD é uma aplicação local de uso interno para validar arquivos CADOC em XML. A análise aplica regras versionadas, identifica inconsistências e registra verificações pendentes. Os resultados ficam disponíveis em PDF, JSON e no histórico local.
 
-O projeto organiza as avaliações pelas 12 dimensões de qualidade da RC 18/2025 e usa o DAMA-DMBOK como referência para a gestão dos dados. As regras ficam fora do código e têm versões próprias.
+A aplicação organiza as avaliações pelas 12 dimensões de qualidade da RC 18/2025 e usa o DAMA-DMBOK como referência para a gestão dos dados. As regras ficam fora do código e têm versões próprias.
 
-## O que já funciona
+## Funcionalidades
 
-O **nível 1 está implementado para o CADOC 8011, leiaute v01**. Hoje, é possível:
+A validação local atende ao **8011 (v01)** e ao **4010 (v1, a partir de janeiro de 2025)**. Funcionalidades disponíveis:
 
-- Conferir a estrutura do XML pelo XSD, os formatos dos campos, a unicidade de esferas e CNPJs, a equação de saldos e seis conciliações por esfera.
+- Conferir a estrutura do XML pelo XSD e os formatos dos campos.
+- No 8011, verificar esferas e CNPJs únicos, a equação de saldos e seis conciliações por esfera.
+- No 4010, verificar cabeçalho, competência, tipo de remessa, códigos de conta únicos e formato dos saldos.
 - Consultar os resultados por dimensão, severidade e estado, com a fonte e a evidência de cada verificação.
 - Salvar arquivos, resultados e relatórios em um banco SQLite local.
 - Consultar análises anteriores e executá-las novamente com as mesmas entradas e regras.
 - Cadastrar regras adicionais, revisar rascunhos e publicar novas versões pela interface.
 
-O pacote do 8011 reúne **31 regras: 26 locais e 5 que dependem de fontes auxiliares**. Os documentos auxiliares já podem ser anexados, mas seu conteúdo ainda não é analisado. Consultas à Receita/CRD e comparações com o mês anterior fazem parte das próximas etapas. Quando falta uma fonte necessária, a verificação fica pendente.
+O 8011 reúne **31 regras: 26 locais e 5 pendentes de fontes auxiliares**. O 4010 reúne **22 regras: 14 locais e 8 pendentes**. Cada análise também executa **6 regras globais** de integridade e rastreabilidade. Os documentos auxiliares podem ser anexados aos lotes; a análise de seu conteúdo está prevista no nível 2. Consultas à Receita/CRD e comparações com o mês anterior fazem parte das próximas etapas. Quando falta uma fonte necessária, a verificação fica pendente.
 
-A [documentação do 8011](docs/8011.md) detalha as regras, as referências da planilha e as decisões tomadas quando as fontes divergem.
+As documentações do [8011](docs/8011.md) e do [4010](docs/4010.md) detalham as regras e os critérios de interpretação das divergências entre fontes. No 4010, a política estrita exige contas de 10 dígitos e saldos sem sinal, com exatamente duas casas decimais; as conciliações COSIF dependem de fontes adicionais.
 
-## Como usar
+## Instalação e uso
 
-Você precisa de Python 3.10 ou superior. Na pasta do projeto, crie o ambiente e instale as dependências:
+Requisito: Python 3.10 ou superior. Na raiz do repositório, crie o ambiente e instale as dependências:
 
 ```bash
 python3 -m venv .venv
@@ -38,7 +40,7 @@ Inicie a interface:
 Abra **http://127.0.0.1:8765** no navegador:
 
 1. Selecione os XMLs e, se necessário, anexe os documentos auxiliares.
-2. Escolha a versão das regras e clique em **Iniciar análise**.
+2. Mantenha **Automática por CADOC** para usar os pacotes iniciais de cada documento, ou escolha uma versão específica. Selecione a versão de **Regras globais** e clique em **Iniciar análise**. Um lote pode conter 4010 e 8011 quando a seleção é automática.
 3. Confira as inconsistências e pendências. Use os filtros para localizar os resultados que precisa revisar.
 4. Baixe o PDF, o JSON ou o XML original. Esses arquivos também ficam disponíveis no **Histórico**.
 
@@ -54,25 +56,33 @@ Para guardar os dados em outra pasta, use `--data-dir /caminho/pasta`. Para faze
 
 O servidor aceita conexões apenas em `127.0.0.1`. O controle de acesso por usuário está previsto no nível 3.
 
-## Como cadastrar regras
+## Regras globais
 
-As regras do 8011 estão em [rules/releases/8011/1.0.0](rules/releases/8011/1.0.0). O arquivo `manifest.json` descreve a versão, as fontes e a cobertura do pacote. O `rules.json` define as verificações, os parâmetros, as tolerâncias e as dependências.
+O [pacote global](docs/global-rules.md) verifica os hashes do arquivo e dos pacotes, as versões das regras e do motor, a origem do relatório e a identificação da execução. As regras se aplicam a todos os CADOCs e registram evidências também quando passam.
+
+A origem do relatório é **CADOC DD**. O canal distingue interface, CLI, chamada ao motor e reexecução. O hash identifica os bytes analisados; as regras específicas continuam responsáveis pela validação do conteúdo.
+
+A versão global pode ser selecionada na interface ou pela opção `--global-package` da CLI. No catálogo, selecione **Globais** para cadastrar regras adicionais em uma nova versão.
+
+## Cadastro de regras
+
+Os pacotes iniciais estão em [rules/releases/8011/1.0.0](rules/releases/8011/1.0.0) e [rules/releases/4010/1.0.0](rules/releases/4010/1.0.0). O arquivo [rules/packages.json](rules/packages.json) define os pacotes padrão por CADOC e a versão global. O arquivo `manifest.json` descreve a versão, as fontes e a cobertura do pacote. O `rules.json` define as verificações, os parâmetros, as tolerâncias e as dependências.
 
 Para criar uma nova versão pela interface:
 
 1. Em **Catálogo de regras**, escolha o pacote de origem, informe uma versão maior e clique em **Criar rascunho**.
 2. Clique em **Nova regra adicional** e preencha os campos, incluindo operador, parâmetros JSON, dimensão, severidade e fonte.
-3. Clique em **Salvar regra**. Você pode editar ou remover as regras adicionais enquanto o pacote estiver em rascunho.
+3. Clique em **Salvar regra**. Regras adicionais podem ser editadas ou removidas enquanto o pacote estiver em rascunho.
 4. Confira as regras e suas fontes, informe o revisor e a justificativa, confirme a revisão e publique.
 5. Selecione a nova versão na próxima análise.
 
-**Em divergências comparáveis, vale a regra mais estrita.** As regras herdadas do pacote de origem são preservadas; as novas restrições se somam às existentes. O motor valida o cadastro pelo [contrato de regras](rules/engine.schema.json) e não executa código incluído nos arquivos de regras.
+**Em divergências comparáveis, vale a regra mais estrita.** As regras herdadas do pacote de origem são preservadas; as novas restrições se somam às existentes. O motor valida o cadastro pelos contratos [v2](rules/engine.schema.json), [v3](rules/engine-v3.schema.json) e [global](rules/global.schema.json) e não executa código incluído nos arquivos de regras.
 
-Cada análise guarda uma cópia das regras e referências utilizadas. Uma versão registrada não pode ser substituída por outro conteúdo, e as análises anteriores permanecem como foram executadas.
+Cada análise guarda uma cópia das regras e referências dos pacotes CADOC e global utilizados. Uma versão registrada não pode ser substituída por outro conteúdo, e as análises anteriores permanecem como foram executadas.
 
 O SQLite mantém o cadastro usado pelo programa. As pastas `data/rules/drafts/` e `data/rules/releases/<hash>/` recebem cópias JSON para consulta; editar essas cópias manualmente não altera o cadastro.
 
-A revisão registra o nome informado pelo usuário local. O pacote original continua marcado como desenvolvimento, e a revisão de uma nova versão deve ser feita pelo responsável pelo reporte. Autenticação e separação entre quem cadastra e quem aprova estão previstas no nível 3.
+A revisão registra o nome informado pelo usuário local. Os pacotes iniciais têm estado `development`. A publicação de novas versões exige registro de revisão pelo responsável pelo reporte. Autenticação e separação entre quem cadastra e quem aprova estão previstas no nível 3.
 
 ## Uso pela linha de comando
 
@@ -81,6 +91,8 @@ Para analisar um arquivo:
 ```bash
 .venv/bin/python scripts/analyze.py caminho/arquivo.xml
 ```
+
+O código do documento é detectado no XML. Para testar o 4010, use `examples/4010/4010_valido_202609.xml`.
 
 Para informar a competência corrente usada nas verificações e exportar os relatórios:
 
@@ -102,13 +114,13 @@ A opção `--data-dir` escolhe a pasta de dados, e `--package` permite indicar a
 | 2 | Erro de entrada, configuração ou execução |
 | 3 | Evidência pendente, documento não suportado ou competência fora da cobertura |
 
-O XML de exemplo tem competência `201903`, anterior à cobertura indicada na planilha (`202104`). Por isso, ele retorna `outside_package_scope` e cinco pendências externas, embora passe no XSD e nas verificações de saldos e conciliações. Esse resultado se refere à cobertura do pacote disponível.
+O XML de exemplo do 8011 tem competência `201903`, anterior à cobertura indicada na planilha (`202104`). Por isso, ele retorna `outside_package_scope` e cinco pendências externas, embora passe no XSD e nas verificações de saldos e conciliações. Esse resultado se refere à cobertura do pacote disponível.
 
 ## Roadmap
 
 ### Nível 1 — Validação automática
 
-**Implementado para o 8011/v01.** O fluxo vai da seleção do XML ao relatório salvo no histórico.
+**Disponível para 8011/v01 e 4010/v1.** Inclui seleção do XML, análise, armazenamento e geração de relatórios. O 4010 ainda depende de fontes auxiliares para conciliações contábeis COSIF e verificação da abrangência.
 
 - Ler o XML e validar sua estrutura, seus campos e suas conciliações internas.
 - Aplicar regras externas e versionadas, preservando a restrição mais estrita.
@@ -119,7 +131,7 @@ O XML de exemplo tem competência `201903`, anterior à cobertura indicada na pl
 
 ### Nível 2 — Validação cruzada
 
-A próxima etapa é conferir o CADOC com outras fontes e competências.
+Escopo: comparação do CADOC com outras fontes e competências.
 
 - Ler bases auxiliares, identificando origem, versão, chaves, unidades e período.
 - Comparar o mês atual com o anterior, incluindo a regra A001.
@@ -127,11 +139,11 @@ A próxima etapa é conferir o CADOC com outras fontes e competências.
 - Configurar equivalências, tolerâncias e materialidade e apresentar as diferenças no PDF.
 - Avaliar a extração de tabelas de documentos PDF.
 
-Este nível estará concluído quando os cruzamentos identificarem diferenças conhecidas e apontarem fontes ausentes ou incompatíveis como pendências.
+Critério de conclusão: identificação de diferenças conhecidas e registro de fontes ausentes ou incompatíveis como pendências.
 
 ### Nível 3 — Governança
 
-Esta etapa organiza as responsabilidades e o acompanhamento das análises.
+Escopo: responsabilidades, controles de acesso e acompanhamento das análises.
 
 - Definir responsáveis pelos dados, revisores e aprovadores, com controle de acesso.
 - Manter glossário, dicionário de dados e registro da origem e das transformações dos dados.
@@ -140,13 +152,13 @@ Esta etapa organiza as responsabilidades e o acompanhamento das análises.
 - Reunir evidências documentais e acompanhar a cobertura das dimensões e a reincidência dos problemas.
 - Definir retenção, backup e restauração dos dados.
 
-Este nível estará concluído quando for possível reconstruir cada avaliação e mudança de regra, identificando responsáveis, aprovações, fontes e versões.
+Critério de conclusão: rastreabilidade de cada avaliação e alteração de regra, incluindo responsáveis, aprovações, fontes e versões.
 
 ## Referências de qualidade
 
-As dimensões usadas pelo projeto são acessibilidade, acurácia, adaptabilidade, clareza, comparabilidade, completude, confiabilidade, consistência, integridade, rastreabilidade, relevância e tempestividade. Elas estão no [catálogo de dimensões](rules/catalogs/dimensions.json), com referência ao art. 2º, § 2º, da [RC 18/2025 — Banco Central](https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?numero=18&tipo=Resolu%C3%A7%C3%A3o+Conjunta).
+As dimensões de qualidade são acessibilidade, acurácia, adaptabilidade, clareza, comparabilidade, completude, confiabilidade, consistência, integridade, rastreabilidade, relevância e tempestividade. Elas estão no [catálogo de dimensões](rules/catalogs/dimensions.json), com referência ao art. 2º, § 2º, da [RC 18/2025 — Banco Central](https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?numero=18&tipo=Resolu%C3%A7%C3%A3o+Conjunta).
 
-O [DAMA-DMBOK](https://dama.org/learning-resources/dama-data-management-body-of-knowledge-dmbok/) orienta a organização das regras de qualidade, dos metadados, das evidências e das responsabilidades previstas no roadmap. A associação entre regras, dimensões e áreas DAMA é uma classificação do projeto.
+O [DAMA-DMBOK](https://dama.org/learning-resources/dama-data-management-body-of-knowledge-dmbok/) orienta a organização das regras de qualidade, dos metadados, das evidências e das responsabilidades previstas no roadmap. O catálogo interno define a associação entre regras, dimensões e áreas DAMA.
 
 As verificações automáticas apoiam a revisão do reporte. A avaliação completa também depende das fontes disponíveis, das evidências documentais e dos controles da instituição.
 
@@ -170,10 +182,14 @@ cadoc-dd/
 │   ├── reporting/                  # Geração de PDF
 │   └── persistence/                # Armazenamento em SQLite
 ├── rules/
-│   ├── engine.schema.json          # Formato aceito pelo motor de regras
+│   ├── engine.schema.json          # Contrato v2 do 8011
+│   ├── engine-v3.schema.json        # Contrato para múltiplos CADOCs
+│   ├── global.schema.json          # Contrato das regras globais
+│   ├── packages.json               # Pacotes padrão por CADOC e global
 │   ├── catalogs/                   # Catálogo de dimensões
-│   └── releases/8011/1.0.0/         # Pacote inicial do 8011
-├── schemas/cadocs/8011/v01/         # XSD fornecido
+│   └── releases/                   # Pacotes versionados por CADOC e globais
+├── schemas/cadocs/                 # XSDs originais por CADOC e leiaute
+├── examples/                      # XMLs para testar na interface
 ├── database/migrations/            # Estrutura do banco
 ├── templates/reports/              # Reservado para modelos de relatório
 ├── data/                           # Dados locais, fora do Git
@@ -185,7 +201,7 @@ cadoc-dd/
 
 Os detalhes dos componentes estão na [documentação de arquitetura](docs/architecture.md).
 
-## Como rodar os testes
+## Testes
 
 Instale as dependências de desenvolvimento e execute:
 
@@ -194,7 +210,7 @@ Instale as dependências de desenvolvimento e execute:
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-Os testes verificam as regras do 8011, a leitura segura dos XMLs, o cadastro de regras, a gravação no banco, os relatórios e as rotas da interface. Incluem casos como diferenças de um centavo, duplicidades, datas inválidas e falhas de persistência.
+Os testes verificam as regras do 8011 e do 4010, a leitura segura dos XMLs, o cadastro de regras, a gravação no banco, os relatórios e as rotas da interface. Incluem casos como diferenças de um centavo, duplicidades, datas inválidas e falhas de persistência.
 
 Para testar também o fluxo no navegador, com banco temporário e regras fictícias:
 

@@ -11,13 +11,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from cadoc_dd.application.workflow import execute
 from cadoc_dd.persistence.store import Store, ConflictError
 from cadoc_dd.ingestion.xml_reader import InputError, MAX_BYTES
-from cadoc_dd.rule_engine.package import DEFAULT_PACKAGE, PackageError, load_package
+from cadoc_dd.rule_engine.package import PackageError, load_package
+from cadoc_dd.rule_engine.global_rules import load_global_package
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("xml", type=Path)
-    parser.add_argument("--package", type=Path, default=DEFAULT_PACKAGE)
+    parser.add_argument("--package", type=Path, help="Pacote explícito; padrão: detectar pelo codigoDocumento do XML")
+    parser.add_argument("--global-package", type=Path, help="Diretório da versão de regras globais")
     parser.add_argument("--current-period", help="Competência corrente AAAAMM; padrão: mês local")
     parser.add_argument("--output", type=Path, help="Destino JSON; se omitido, usa a saída padrão")
     parser.add_argument("--pdf", type=Path, help="Exportar também o PDF (arquivo novo)")
@@ -32,7 +34,8 @@ def main():
         with args.xml.open("rb") as source:
             raw = source.read(MAX_BYTES + 1)
         store = Store(args.data_dir)
-        report = execute(store, raw, filename=args.xml.name, package=load_package(args.package), current_period=args.current_period)
+        report = execute(store, raw, filename=args.xml.name, package=load_package(args.package) if args.package else None, current_period=args.current_period,
+                         global_package=load_global_package(args.global_package), entry_point="cli")
         text = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
         if args.output:
             # Evita sobrescrever uma evidência de execução anterior.

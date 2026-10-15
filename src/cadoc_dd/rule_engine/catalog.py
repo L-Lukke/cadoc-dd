@@ -6,7 +6,8 @@ from pathlib import Path
 import re
 
 from cadoc_dd.persistence.store import ConflictError, new_id, now
-from cadoc_dd.rule_engine.package import PackageError, build_package, canonical, load_package
+from cadoc_dd.rule_engine.package import PackageError, build_package, canonical, builtin_packages
+from cadoc_dd.rule_engine.global_rules import load_global_package
 
 
 def version_tuple(value):
@@ -18,8 +19,12 @@ def version_tuple(value):
 class Catalog:
     def __init__(self, store):
         self.store = store
-        self.initial = load_package()
-        self.store.register_package(self.initial)
+        self.builtins, self.default_code = builtin_packages()
+        self.initial = self.builtins[self.default_code]
+        for package in self.builtins.values():
+            self.store.register_package(package)
+        self.global_initial = load_global_package()
+        self.store.register_package(self.global_initial)
         self.root = store.data_dir / "rules"
         (self.root / "drafts").mkdir(parents=True, exist_ok=True)
         (self.root / "releases").mkdir(parents=True, exist_ok=True)
@@ -67,7 +72,8 @@ class Catalog:
         expected.update(version=draft["payload"]["manifest"]["version"], status="draft")
         if payload["manifest"] != expected:
             raise ValueError("Os metadados e o escopo do pacote de origem são preservados.")
-        package = build_package(payload["manifest"], payload["rules"])
+        package = build_package(payload["manifest"], payload["rules"], contract=parent.snapshot["engine_contract"],
+                                catalog=parent.snapshot["dimension_catalog"])
         inherited = {rule["id"]: rule for rule in package.rules}
         for rule in parent.rules:
             if inherited.get(rule["id"]) != rule:
@@ -95,11 +101,13 @@ class Catalog:
         draft = self.get(draft_id)
         if draft["published_hash"] or draft["revision"] != revision:
             raise ConflictError("Rascunho já publicado ou desatualizado.")
-        self.validate(draft, draft["payload"])
+        validated = self.validate(draft, draft["payload"])
         manifest = deepcopy(draft["payload"]["manifest"])
         manifest["status"] = "reviewed"
-        manifest["limitations"][0] = "Pacote revisado localmente. Revisão local não equivale a certificação regulatória."
-        package = build_package(manifest, draft["payload"]["rules"])
+        if manifest.get("limitations"):
+            manifest["limitations"][0] = "Pacote revisado localmente. Revisão local não equivale a certificação regulatória."
+        package = build_package(manifest, draft["payload"]["rules"], contract=validated.snapshot["engine_contract"],
+                                catalog=validated.snapshot["dimension_catalog"])
         with self.store.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             if db.execute("SELECT 1 FROM packages WHERE package_id=? AND version=?", (manifest["id"], manifest["version"])).fetchone():

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Exemplo sintético para validação local; não comprova abrangência ou conciliação COSIF. -->
+<documento codigoDocumento="4010" cnpj="99999999" dataBase="2026-09" tipoRemessa="I">
+  <contas>
+    <conta codigoConta="1000000009" saldo="99.99"/>
+    <conta codigoConta="1100000002" saldo="99.99"/>
+    <conta codigoConta="1130000003" saldo="99.99"/>
+    <conta codigoConta="1139000004" saldo="99.99"/>
+  </contas>
+</documento>

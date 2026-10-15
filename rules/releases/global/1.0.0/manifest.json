@@ -1,0 +1,9 @@
+{
+  "schema_version": "global-1.0.0",
+  "scope": "global",
+  "id": "cadoc-global",
+  "version": "1.0.0",
+  "status": "development",
+  "rules_file": "rules.json",
+  "conflict_policy": "strictest_intersection"
+}

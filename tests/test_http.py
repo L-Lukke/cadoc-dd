@@ -51,12 +51,42 @@ def request(method="POST", path="/api/analyze", body=XML, **overrides):
 
 
 class HttpTests(unittest.TestCase):
+    def test_4010_detected_and_pdf_download_is_binary(self):
+        raw = (ROOT / "examples/4010/4010_valido_202609.xml").read_bytes()
+        status, _, payload = request(body=raw, **{"X-Current-Period": "202610"})
+        self.assertEqual(status, 200)
+        report = json.loads(payload)
+        self.assertEqual(report["package"]["id"], "cadoc-4010-v1")
+        self.assertEqual(report["summaries"]["cadoc"]["passed"], 14)
+        self.assertEqual(report["summaries"]["global"]["passed"], 6)
+        self.assertEqual(report["provenance"]["entry_point"], "gui")
+        run_id = report["storage"]["run_id"]
+        status, headers, pdf = request("GET", f"/api/runs/{run_id}/pdf", b'')
+        self.assertEqual(status, 200)
+        self.assertIn(b"application/pdf", headers)
+        self.assertEqual(pdf, STORE.artifact(run_id, "pdf"))
+        status, _, payload = request(body=raw, **{"X-Package-Hash": CATALOG.initial.hash})
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(payload)["conclusion"], "unsupported_document")
+
+    def test_catalog_identifies_each_cadoc(self):
+        status, _, payload = request("GET", "/api/packages", b'')
+        self.assertEqual(status, 200)
+        catalog = json.loads(payload)
+        self.assertEqual({p["cadoc"] for p in catalog["items"] if p["scope"] == "cadoc"}, {"8011", "4010"})
+        self.assertEqual(set(catalog["automatic"]), {"8011", "4010"})
+        self.assertEqual([p["hash"] for p in catalog["items"] if p["scope"] == "global"], [catalog["default_global"]])
+
+    def test_package_roles_cannot_be_swapped(self):
+        self.assertEqual(request(**{"X-Global-Package-Hash": CATALOG.initial.hash})[0], 400)
+        self.assertEqual(request(**{"X-Package-Hash": CATALOG.global_initial.hash})[0], 400)
+
     def test_complete_xml_is_analyzed(self):
         status, headers, payload = request()
         self.assertEqual(status, 200)
         report = json.loads(payload)
         self.assertEqual(report["conclusion"], "outside_package_scope")
-        self.assertEqual(report["summary"]["rules"], 31)
+        self.assertEqual(report["summaries"]["cadoc"]["rules"], 31)
         self.assertIn(b"no-store", headers)
 
     def test_cross_origin_and_rebinding_are_rejected(self):

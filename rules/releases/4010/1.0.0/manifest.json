@@ -1,0 +1,35 @@
+{
+  "schema_version": "3.0.0",
+  "id": "cadoc-4010-v1",
+  "version": "1.0.0",
+  "status": "development",
+  "cadoc": "4010",
+  "layout": "v1",
+  "period_format": "YYYY-MM",
+  "layout_valid_from": "202501",
+  "layout_valid_to": null,
+  "conflict_policy": "strictest_intersection",
+  "rules_file": "rules.json",
+  "xsd": {
+    "path": "schemas/cadocs/4010/v1/XSD_4010_v0.xsd",
+    "sha256": "823d494cc005965c36fd0370672d99f275a6e90ab55766d6ff3da7ba709437e1"
+  },
+  "sources": [
+    {
+      "path": "docs/sources/4010/Leiaute_4010_xmlV1.pdf",
+      "sha256": "45259ca182c24e106521c3bc410d1eef566e5362cc9bd77a45a0caaeb13cb475"
+    },
+    {
+      "path": "schemas/cadocs/4010/v1/XSD_4010_v0.xsd",
+      "sha256": "823d494cc005965c36fd0370672d99f275a6e90ab55766d6ff3da7ba709437e1"
+    }
+  ],
+  "limitations": [
+    "Pacote em desenvolvimento, sem aprovação de produção.",
+    "Escopo restrito ao 4010 a partir de 2025-01. O 4016 e os leiautes históricos não estão implementados.",
+    "Contas com 10 dígitos conforme XSD, diagrama e exemplo; a menção a 8 dígitos no texto é incompatível com esse leiaute.",
+    "Saldo segue a interseção estrita: de 1 a 16 dígitos inteiros, ponto e exatamente duas casas decimais, sem sinal. O XSD isolado admite negativos; a restrição adicional vem do diagrama do PDF e requer revisão pelo responsável.",
+    "O cadastro COSIF, a conciliação contábil, a abrangência, o histórico de remessas, os prazos, o CRD e o Unicad dependem de fontes auxiliares. Nenhuma equação contábil foi presumida.",
+    "A ausência de achados locais não comprova conformidade integral nem aprovação pelo Banco Central."
+  ]
+}

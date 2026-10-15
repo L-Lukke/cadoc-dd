@@ -77,6 +77,7 @@ function renderFiles() {
   $("cadoc-input").disabled = analyzing;
   $("aux-input").disabled = analyzing;
   $("analysis-package").disabled = analyzing;
+  $("global-package").disabled = analyzing;
   $("current-period").disabled = analyzing;
 }
 
@@ -137,6 +138,7 @@ const conclusions = {
   passed_in_scope: "Aprovado no escopo avaliado",
 };
 const statuses = { passed: "Sem achados", failed: "Inconsistência", not_evaluated: "Não avaliada", error: "Erro de execução" };
+const severities = { error: "Bloqueante", warning: "Alerta" };
 
 function linkButton(label, href) {
   const link = textElement("a", label, "button secondary");
@@ -150,7 +152,10 @@ function showReport(file, report, target = $("analysis-results")) {
   card.append(textElement("h2", file.name), textElement("p", conclusions[report.conclusion] || report.conclusion, "result-conclusion"));
   const summary = report.summary;
   card.append(textElement("p", `${summary.passed} sem achados · ${summary.failed} com inconsistência · ${summary.not_evaluated} não avaliadas · ${summary.errors} erros de execução`, "help"));
-  card.append(textElement("p", `Regras v${report.package.version} (${report.package.status}) · ${report.executed_at} · Execução ${report.storage.run_id}`, "help"));
+  card.append(textElement("p", `CADOC ${report.package.snapshot.manifest.cadoc} · Regras v${report.package.version} (${report.package.status}) · ${report.executed_at} · Execução ${report.storage.run_id}`, "help"));
+  if (report.global_package) {
+    card.append(textElement("p", `Globais v${report.global_package.version} · ${report.summaries.global.passed} sem achados · Origem do relatório: ${report.provenance.report_origin}`, "help"));
+  }
   if (report.applicability !== "in_scope") {
     card.append(textElement("p", "Leiaute não identificado dentro da cobertura deste pacote. Os resultados são diagnósticos.", "notice"));
   }
@@ -171,20 +176,24 @@ function showReport(file, report, target = $("analysis-results")) {
     }
     field.append(select); filters.append(field); return select;
   }
+  const scopeFilter = filter("Conjunto de regras", [["", "Todos"], ["global", "Globais"], ["cadoc", "CADOC"]]);
   const dimensionFilter = filter("Dimensão", [["", "Todas"], ...report.coverage.map(d => [d.id, d.name])]);
-  const severityFilter = filter("Severidade", [["", "Todas"], ["error", "Erro"], ["warning", "Alerta"]]);
+  const severityFilter = filter("Impacto se falhar", [["", "Todos"], ...Object.entries(severities)]);
   const statusFilter = filter("Estado", [["issues", "Achados e pendências"], ["", "Todos"], ...Object.entries(statuses)]);
   const list = document.createElement("div");
   function refresh() {
     list.replaceChildren();
-    const results = report.results.filter(r => (!dimensionFilter.value || r.dimension === dimensionFilter.value) && (!severityFilter.value || r.severity === severityFilter.value) && (!statusFilter.value || (statusFilter.value === "issues" ? r.status !== "passed" : r.status === statusFilter.value)));
+    const results = report.results.filter(r => (!scopeFilter.value || (r.scope || "cadoc") === scopeFilter.value) && (!dimensionFilter.value || r.dimension === dimensionFilter.value) && (!severityFilter.value || r.severity === severityFilter.value) && (!statusFilter.value || (statusFilter.value === "issues" ? r.status !== "passed" : r.status === statusFilter.value)));
     for (const result of results) {
       const item = document.createElement("details");
       item.className = "result-rule";
       item.append(textElement("summary", `${result.id} · ${statuses[result.status]} · ${result.title}`));
-      item.append(textElement("p", `${result.dimension} · ${result.severity} · ${result.message}`));
+      item.append(textElement("p", `${result.dimension} · Impacto se falhar: ${severities[result.severity]} · ${result.message}`));
       for (const evidence of result.evidence) {
         item.append(textElement("p", `${evidence.path} — esperado: ${evidence.expected}; observado: ${evidence.observed}${evidence.difference ? `; diferença: ${evidence.difference}` : ""}`, "result-evidence"));
+      }
+      for (const observation of result.observations || []) {
+        item.append(textElement("p", `${observation.path}: ${observation.observed}`, "result-evidence"));
       }
       if (result.evidence_truncated) item.append(textElement("p", `Exibidas ${result.evidence.length} de ${result.occurrences} ocorrências.`));
       item.append(textElement("small", result.sources.map(source => `${source.file} · ${source.location}`).join("; ")));
@@ -192,7 +201,7 @@ function showReport(file, report, target = $("analysis-results")) {
     }
     if (!results.length) list.append(textElement("p", "Nenhuma regra neste filtro.", "help"));
   }
-  [dimensionFilter, severityFilter, statusFilter].forEach(f => f.addEventListener("change", refresh));
+  [scopeFilter, dimensionFilter, severityFilter, statusFilter].forEach(f => f.addEventListener("change", refresh));
   card.append(filters, list);
   refresh();
   const actions = document.createElement("div");
@@ -229,7 +238,7 @@ $("analyze-button").addEventListener("click", async () => {
     for (const [index, { file }] of cadocs.entries()) {
       $("file-feedback").textContent = `Analisando ${index + 1} de ${cadocs.length}: ${file.name}`;
       try {
-        const headers = { "Content-Type": "application/xml", "X-CADOC-Request": "1", "X-File-Name": encodeURIComponent(file.name), "X-Batch-ID": batch.id, "X-Package-Hash": $("analysis-package").value };
+        const headers = { "Content-Type": "application/xml", "X-CADOC-Request": "1", "X-File-Name": encodeURIComponent(file.name), "X-Batch-ID": batch.id, "X-Package-Hash": $("analysis-package").value, "X-Global-Package-Hash": $("global-package").value };
         if ($("current-period").value) headers["X-Current-Period"] = $("current-period").value;
         const report = await getJSON("/api/analyze", { method: "POST", headers, body: file });
         showReport(file, report);
@@ -297,19 +306,29 @@ const examples = {
   external: { reason: "Informar a evidência necessária." },
 };
 
+function parameterExample(operator) {
+  const inherited = draft?.payload.rules.find(r => inheritedIds.has(r.id) && r.operator === operator
+    && (operator !== "attribute_pattern" || r.parameters.attribute === "cnpj"));
+  return inherited?.parameters || examples[operator] || {};
+}
+
 async function loadPackages() {
   const response = await getJSON("/api/packages");
-  for (const id of ["analysis-package", "draft-parent"]) {
+  for (const id of ["analysis-package", "global-package", "draft-parent"]) {
     const previous = $(id).value;
     $(id).replaceChildren();
-    for (const item of response.items) {
-      const option = textElement("option", `8011 · v${item.version} · ${item.status === "reviewed" ? "revisada" : "desenvolvimento"}`);
+    if (id === "analysis-package") {
+      const automatic = textElement("option", "Automática por CADOC · pacotes iniciais v1.0.0");
+      automatic.value = ""; $(id).append(automatic);
+    }
+    for (const item of response.items.filter(p => id === "draft-parent" || (id === "global-package" ? p.scope === "global" : p.scope !== "global"))) {
+      const option = textElement("option", `${item.scope === "global" ? "Globais" : `${item.cadoc} · ${item.layout}`} · v${item.version} · ${item.status === "reviewed" ? "revisada" : "desenvolvimento"}`);
       option.value = item.hash; $(id).append(option);
     }
-    $(id).value = response.items.some(p => p.hash === previous) ? previous : response.default;
+    $(id).value = response.items.some(p => p.hash === previous) ? previous : (id === "analysis-package" ? "" : id === "global-package" ? response.default_global : response.default);
   }
   $("package-list").replaceChildren();
-  for (const item of response.items) $("package-list").append(textElement("div", `v${item.version} · ${item.status} · ${item.reviewer ? `Revisor: ${item.reviewer}` : "Sem revisão local registrada"}`, "package-row"));
+  for (const item of response.items) $("package-list").append(textElement("div", `${item.scope === "global" ? "Globais" : `${item.cadoc} · ${item.layout}`} · v${item.version} · ${item.status} · ${item.reviewer ? `Revisor: ${item.reviewer}` : "Sem revisão local registrada"}`, "package-row"));
   updatePackageLabel();
 }
 function updatePackageLabel() {
@@ -322,7 +341,7 @@ async function loadDrafts() {
   $("draft-select").replaceChildren(textElement("option", "Selecione"));
   $("draft-select").firstChild.value = "";
   for (const item of response.items) {
-    const option = textElement("option", `v${item.payload.manifest.version} · ${item.published_hash ? "publicada" : `rascunho r${item.revision}`}`);
+    const option = textElement("option", `${item.payload.manifest.scope === "global" ? "Globais" : item.payload.manifest.cadoc} · v${item.payload.manifest.version} · ${item.published_hash ? "publicada" : `rascunho r${item.revision}`}`);
     option.value = item.id; $("draft-select").append(option);
   }
   if (draft) $("draft-select").value = draft.id;
@@ -332,11 +351,16 @@ async function openDraft(id) {
   draft = await getJSON(`/api/drafts/${id}`);
   const parent = await getJSON(`/api/packages/${draft.parent_hash}`);
   inheritedIds = new Set(parent.rules.map(r => r.id));
+  ruleContract = parent.engine_contract;
+  $("rule-operator").replaceChildren();
+  for (const operator of ruleContract.properties.rules.items.properties.operator.enum) {
+    const option = textElement("option", operator); option.value = operator; $("rule-operator").append(option);
+  }
   renderDraft();
 }
 function renderDraft(selectedRule = "") {
   $("draft-editor").hidden = false;
-  $("draft-heading").textContent = `Versão ${draft.payload.manifest.version}`;
+  $("draft-heading").textContent = `${draft.payload.manifest.scope === "global" ? "Regras globais" : `CADOC ${draft.payload.manifest.cadoc}`} · Versão ${draft.payload.manifest.version}`;
   $("draft-state").textContent = draft.published_hash ? "Publicada. Para alterar, crie outra versão." : `Rascunho r${draft.revision} · ${inheritedIds.size} regras herdadas bloqueadas`;
   $("rule-select").replaceChildren();
   const add = textElement("option", "Nova regra adicional"); add.value = ""; $("rule-select").append(add);
@@ -364,15 +388,16 @@ function editRule() {
   $("rule-title").value = rule?.title || "";
   $("rule-dimension").value = rule?.dimension || "consistencia";
   $("rule-severity").value = rule?.severity || "error";
-  $("rule-operator").value = rule?.operator || "attribute_pattern";
-  $("rule-dependencies").value = rule?.depends_on.join(",") || "VCRD0003,VCRD4004";
-  $("rule-parameters").value = JSON.stringify(rule?.parameters || examples.attribute_pattern, null, 2);
+  const defaultOperator = draft.payload.manifest.scope === "global" ? "metadata_check" : "attribute_pattern";
+  $("rule-operator").value = rule?.operator || defaultOperator;
+  $("rule-dependencies").value = rule?.depends_on.join(",") ?? draft.payload.rules.filter(r => r.operator === "xsd").map(r => r.id).join(",");
+  $("rule-parameters").value = JSON.stringify(rule?.parameters || parameterExample(defaultOperator), null, 2);
   $("rule-message").value = rule?.message || "";
   $("rule-source").value = rule?.sources[0]?.file || "";
   $("rule-location").value = rule?.sources[0]?.location || "";
 }
 $("rule-select").addEventListener("change", editRule);
-$("rule-operator").addEventListener("change", () => { $("rule-parameters").value = JSON.stringify(examples[$("rule-operator").value] || {}, null, 2); });
+$("rule-operator").addEventListener("change", () => { $("rule-parameters").value = JSON.stringify(parameterExample($("rule-operator").value), null, 2); });
 $("draft-select").addEventListener("change", () => openDraft($("draft-select").value).catch(error => { $("rules-feedback").textContent = error.message; }));
 
 $("create-draft-form").addEventListener("submit", async event => {
@@ -411,7 +436,7 @@ $("review-form").addEventListener("submit", async event => {
   try {
     const published = await postJSON(`/api/drafts/${draft.id}/publish`, { revision: draft.revision, reviewer: $("reviewer").value, reason: $("review-reason").value, confirmed: $("review-confirm").checked });
     await loadPackages(); await loadDrafts(); await openDraft(draft.id);
-    $("analysis-package").value = published.hash; updatePackageLabel();
+    $(draft.payload.manifest.scope === "global" ? "global-package" : "analysis-package").value = published.hash; updatePackageLabel();
     $("rules-feedback").textContent = published.export_warning || "Versão revisada publicada. Disponível para novas análises.";
   } catch (error) { $("rules-feedback").textContent = error.message; }
 });

@@ -1,0 +1,8 @@
+{
+  "default": "8011",
+  "packages": {
+    "8011": "rules/releases/8011/1.0.0",
+    "4010": "rules/releases/4010/1.0.0"
+  },
+  "global": "rules/releases/global/1.0.0"
+}

@@ -14,7 +14,7 @@ from cadoc_dd.application.workflow import execute, replay
 from cadoc_dd.ingestion.xml_reader import InputError, MAX_BYTES
 from cadoc_dd.persistence.store import Store, ConflictError
 from cadoc_dd.rule_engine.catalog import Catalog
-from cadoc_dd.rule_engine.package import PackageError
+from cadoc_dd.rule_engine.package import PackageError, select_package
 
 ROUTES = {
     "/": "ui/index.html", "/styles.css": "ui/styles.css", "/app.js": "ui/app.js",
@@ -76,7 +76,9 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 relative = ROUTES[path]
                 self.send_content(200, (ROOT / relative).read_bytes(), (mimetypes.guess_type(relative)[0] or "text/plain") + "; charset=utf-8")
             elif path == "/api/packages":
-                self.send_json(200, {"items": self.server.store.packages(), "default": self.server.catalog.initial.hash})
+                self.send_json(200, {"items": self.server.store.packages(), "default": self.server.catalog.initial.hash,
+                                     "default_global": self.server.catalog.global_initial.hash,
+                                     "automatic": {code: package.hash for code, package in self.server.catalog.builtins.items()}})
             elif len(parts) == 3 and parts[:2] == ["api", "packages"]:
                 self.send_json(200, self.server.store.package(parts[2]).snapshot)
             elif path == "/api/drafts":
@@ -117,9 +119,13 @@ class PreviewHandler(BaseHTTPRequestHandler):
                     return
                 raw = self.read_body(MAX_BYTES)
                 name = self.filename()
-                package = self.server.store.package(self.headers.get("X-Package-Hash") or self.server.catalog.initial.hash)
+                fingerprint = self.headers.get("X-Package-Hash")
+                package = (self.server.store.package(fingerprint) if fingerprint else
+                           select_package(raw, self.server.catalog.builtins, self.server.catalog.default_code))
                 report = execute(self.server.store, raw, filename=name, package=package,
-                                 batch_id=self.headers.get("X-Batch-ID"), current_period=self.headers.get("X-Current-Period"))
+                                 batch_id=self.headers.get("X-Batch-ID"), current_period=self.headers.get("X-Current-Period"),
+                                 global_package=self.server.store.package(self.headers.get("X-Global-Package-Hash") or self.server.catalog.global_initial.hash),
+                                 entry_point="gui")
                 self.send_json(200, report)
             elif self.path == "/api/batches":
                 value = self.read_json()

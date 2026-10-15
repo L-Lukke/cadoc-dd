@@ -77,7 +77,13 @@ class Store:
 
     def packages(self):
         with self.connect() as db:
-            return [dict(r) for r in db.execute("SELECT p.hash, p.package_id, p.version, p.status, p.created_at, r.reviewer, r.reason FROM packages p LEFT JOIN reviews r ON r.package_hash=p.hash ORDER BY p.created_at DESC")]
+            items = []
+            for row in db.execute("SELECT p.hash, p.package_id, p.version, p.status, p.created_at, p.snapshot, r.reviewer, r.reason FROM packages p LEFT JOIN reviews r ON r.package_hash=p.hash ORDER BY p.created_at DESC"):
+                item = dict(row)
+                manifest = json.loads(item.pop("snapshot"))["manifest"]
+                item.update(cadoc=manifest.get("cadoc"), layout=manifest.get("layout"), scope=manifest.get("scope", "cadoc"))
+                items.append(item)
+            return items
 
     def create_batch(self, label="Lote local"):
         identifier = new_id()
@@ -87,8 +93,12 @@ class Store:
 
     def save_run(self, report, raw, pdf, package):
         storage = report["storage"]
+        global_package = from_snapshot(report["global_package"]["snapshot"])
+        if global_package.hash != report["global_package"]["sha256"]:
+            raise PackageError("Snapshot global difere do hash registrado.")
         with self.connect() as db:
             self.register(db, package)
+            self.register(db, global_package)
             if not db.execute("SELECT 1 FROM batches WHERE id=?", (storage["batch_id"],)).fetchone():
                 raise KeyError("Lote não encontrado.")
             db.execute("INSERT INTO files VALUES (?,?,?,?,?,?,?)", (storage["file_id"], storage["batch_id"], "cadoc", report["file"]["name"], digest(raw), len(raw), raw))
