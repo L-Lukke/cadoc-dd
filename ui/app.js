@@ -3,6 +3,8 @@
 // O backend local preserva arquivos, versões, resultados e PDF no SQLite.
 const selected = [];
 let analyzing = false;
+let nextEntryId = 0;
+let previousTargetId = null;
 const maxBytes = 25 * 1024 * 1024;
 const extensions = { cadoc: ["xml"], auxiliary: ["pdf", "csv", "xlsx", "xml"] };
 const $ = (id) => document.getElementById(id);
@@ -39,7 +41,9 @@ function renderFiles() {
   $("file-list").replaceChildren();
   selected.forEach((entry) => {
     const row = document.createElement("li");
-    row.className = "file-row";
+    row.className = entry.kind === "cadoc" ? "cadoc-file" : "auxiliary-file";
+    row.dataset.entryId = entry.id;
+    const header = textElement("div", "", "file-row");
     const badge = document.createElement("span");
     badge.className = "file-badge";
     badge.textContent = entry.file.name.split(".").pop().toUpperCase();
@@ -48,7 +52,8 @@ function renderFiles() {
     const name = document.createElement("strong");
     name.textContent = entry.file.name;
     const detail = document.createElement("small");
-    detail.textContent = `${entry.kind === "cadoc" ? "CADOC" : "Auxiliar"} · ${formatSize(entry.file.size)} · Selecionado`;
+    const identification = entry.inspection?.document_code ? `CADOC ${entry.inspection.document_code} · ${entry.inspection.period || "Competência não identificada"}` : entry.kind === "cadoc" ? "CADOC" : "Anexo do lote";
+    detail.textContent = `${identification} · ${formatSize(entry.file.size)}`;
     info.append(name, detail);
     const remove = document.createElement("button");
     remove.className = "remove-file";
@@ -57,28 +62,160 @@ function renderFiles() {
     remove.disabled = analyzing;
     remove.addEventListener("click", () => {
       selected.splice(selected.indexOf(entry), 1);
+      if (previousTargetId === entry.id) previousTargetId = null;
       resetResults();
       renderFiles();
       $("file-feedback").textContent = `${entry.file.name} removido da seleção.`;
       const next = $("file-list").querySelector("button");
       (next || $("cadoc-input")).focus();
     });
-    row.append(badge, info, remove);
+    header.append(badge, info, remove);
+    row.append(header);
+    if (entry.kind === "cadoc") renderRequirements(entry, row);
     $("file-list").append(row);
   });
   const cadocs = selected.filter((entry) => entry.kind === "cadoc").length;
   $("file-count").textContent = selected.length;
   $("cadoc-count").textContent = cadocs;
-  $("aux-count").textContent = selected.length - cadocs;
-  $("total-size").textContent = formatSize(selected.reduce((sum, entry) => sum + entry.file.size, 0));
+  const supportingFiles = selected.flatMap(entry => Object.values(entry.supporting || {}));
+  $("aux-count").textContent = selected.length - cadocs + supportingFiles.length;
+  $("total-size").textContent = formatSize([...selected.map(entry => entry.file), ...supportingFiles].reduce((sum, file) => sum + file.size, 0));
   $("empty-files").hidden = selected.length > 0;
   $("clear-files").disabled = analyzing || selected.length === 0;
-  $("analyze-button").disabled = analyzing || cadocs === 0;
+  $("analyze-button").disabled = analyzing || cadocs === 0 || selected.some(entry => entry.inspectPending);
   $("cadoc-input").disabled = analyzing;
   $("aux-input").disabled = analyzing;
   $("analysis-package").disabled = analyzing;
   $("global-package").disabled = analyzing;
   $("current-period").disabled = analyzing;
+}
+
+function renderRequirements(entry, row) {
+  if (entry.inspectPending) {
+    row.append(textElement("p", "Identificando CADOC…", "help"));
+    return;
+  }
+  const info = entry.inspection;
+  if (!info || info.status !== "identified") {
+    row.append(textElement("p", info?.message || "Não foi possível identificar o arquivo.", "document-notice"));
+    if (!info || info.status === "error") {
+      const retry = textElement("button", "Tentar identificar novamente", "text-button");
+      retry.disabled = analyzing;
+      retry.addEventListener("click", () => inspectEntry(entry));
+      row.append(retry);
+    }
+    return;
+  }
+  const heading = textElement("p", `CADOC ${info.document_code} identificado · Competência ${info.period || "—"} · Remetente ${info.reporter || "—"}`, "cadoc-identified");
+  row.append(heading);
+  if (!info.requirements.length) return;
+  const missing = info.requirements.filter(r => !r.optional && !entry.supporting[r.id] && !(r.automated && entry.previous.mode === "history" && entry.previous.runId));
+  const notice = textElement("div", "", "document-notice");
+  notice.setAttribute("role", "status");
+  notice.append(textElement("strong", missing.length ? `Para completar a análise do CADOC ${info.document_code}, associe os documentos indicados abaixo.` : "Documentos selecionados. A revisão dos anexos continua necessária."));
+  notice.append(textElement("p", "Você pode analisar sem todos os documentos. As verificações sem evidência ou de revisão manual continuarão pendentes."));
+  row.append(notice);
+  const grid = textElement("div", "", "supporting-grid");
+  for (const requirement of info.requirements) {
+    const field = textElement("div", "", "supporting-field");
+    field.dataset.requirement = requirement.id;
+    const inputId = `support-${entry.id}-${requirement.id}`;
+    const title = textElement("label", requirement.label, "supporting-title");
+    title.htmlFor = inputId;
+    field.append(title, textElement("span", requirement.automated ? "Usado na análise" : "Revisão manual", `supporting-tag ${requirement.automated ? "automated" : "manual"}`));
+    if (requirement.optional) field.append(textElement("small", "Se aplicável", "help"));
+    if (requirement.expected_period) field.append(textElement("small", `Competência esperada: ${requirement.expected_period}`, "help"));
+    if (requirement.description) field.append(textElement("small", requirement.description, "help"));
+    const input = document.createElement("input");
+    input.type = "file"; input.id = inputId; input.accept = requirement.accept.join(",");
+    input.className = "file-input"; input.disabled = analyzing;
+    const selectFile = textElement("label", entry.supporting[requirement.id] ? "Substituir arquivo" : "Selecionar arquivo", "button secondary file-button");
+    selectFile.htmlFor = inputId;
+    const controls = textElement("div", "", "supporting-actions");
+    controls.append(selectFile, input);
+    input.addEventListener("change", () => {
+      const file = input.files[0];
+      if (!file || analyzing) return;
+      if (file.size > maxBytes || !requirement.accept.includes(`.${file.name.split(".").pop().toLowerCase()}`)) {
+        $("file-feedback").textContent = `${requirement.label}: selecione ${requirement.accept.join(", ")} de até 25 MB.`;
+        input.value = ""; return;
+      }
+      entry.supporting[requirement.id] = file;
+      if (requirement.automated) entry.previous = { mode: "upload", runId: "", name: "" };
+      resetResults(); renderFiles();
+    });
+    if (entry.supporting[requirement.id]) {
+      field.append(textElement("p", `${entry.supporting[requirement.id].name} · ${formatSize(entry.supporting[requirement.id].size)}`, "supporting-filename"));
+      const remove = textElement("button", "Remover", "text-button");
+      remove.disabled = analyzing;
+      remove.setAttribute("aria-label", `Remover ${requirement.label} de ${entry.file.name}`);
+      remove.addEventListener("click", () => {
+        delete entry.supporting[requirement.id];
+        if (requirement.automated) entry.previous.mode = "auto";
+        resetResults(); renderFiles();
+      });
+      controls.append(remove);
+    }
+    field.append(controls, textElement("small", `${requirement.accept.join(", ")} · até 25 MB`, "help"));
+    if (requirement.automated) renderPreviousControls(entry, requirement, field);
+    grid.append(field);
+  }
+  row.append(grid);
+}
+
+function renderPreviousControls(entry, requirement, field) {
+  const mode = document.createElement("select");
+  mode.className = "previous-mode";
+  mode.setAttribute("aria-label", `Origem do documento anterior de ${entry.file.name}`);
+  for (const [value, label] of [["auto", "Buscar no histórico"], ["upload", "Usar XML selecionado"], ["history", "Selecionar execução do histórico"], ["none", "Sem documento anterior"]]) {
+    const option = textElement("option", label); option.value = value; mode.append(option);
+  }
+  mode.value = entry.previous.mode; mode.disabled = analyzing;
+  mode.addEventListener("change", () => {
+    entry.previous.mode = mode.value;
+    if (mode.value !== "upload") delete entry.supporting[requirement.id];
+    resetResults(); renderFiles();
+  });
+  field.append(mode);
+  if (entry.previous.mode === "history") {
+    const input = document.createElement("input");
+    input.className = "previous-run-id"; input.value = entry.previous.runId;
+    input.placeholder = "ID da execução"; input.disabled = analyzing;
+    input.setAttribute("aria-label", `ID da execução anterior de ${entry.file.name}`);
+    input.addEventListener("input", () => { entry.previous.runId = input.value.trim(); entry.previous.name = ""; resetResults(); });
+    const choose = textElement("button", "Escolher no histórico", "text-button");
+    choose.disabled = analyzing;
+    choose.addEventListener("click", () => { previousTargetId = entry.id; document.querySelector('[data-view="history"]').click(); });
+    field.append(input, choose);
+    if (entry.previous.name) field.append(textElement("p", entry.previous.name, "previous-choice help"));
+  }
+}
+
+async function inspectEntry(entry) {
+  const generation = (entry.inspectGeneration || 0) + 1;
+  entry.inspectGeneration = generation;
+  entry.inspectPending = true;
+  renderFiles();
+  try {
+    const inspection = await getJSON("/api/inspect", { method: "POST", headers: { "Content-Type": "application/xml", "X-CADOC-Request": "1", "X-Package-Hash": $("analysis-package").value }, body: entry.file });
+    if (!selected.includes(entry) || generation !== entry.inspectGeneration) return;
+    entry.inspection = inspection;
+    const allowed = new Set(inspection.requirements.map(r => r.id));
+    for (const id of Object.keys(entry.supporting)) if (!allowed.has(id)) delete entry.supporting[id];
+  } catch (error) {
+    if (!selected.includes(entry) || generation !== entry.inspectGeneration) return;
+    entry.inspection = { status: "error", message: error.message, requirements: [] };
+  } finally {
+    if (selected.includes(entry) && generation === entry.inspectGeneration) {
+      entry.inspectPending = false;
+      renderFiles();
+    }
+  }
+}
+
+function refreshIdentifications() {
+  resetResults();
+  for (const entry of selected.filter(e => e.kind === "cadoc")) inspectEntry(entry);
 }
 
 function addFiles(files, kind) {
@@ -95,7 +232,9 @@ function addFiles(files, kind) {
     } else if (selected.some((entry) => entry.kind === kind && entry.file.name === file.name && entry.file.size === file.size && entry.file.lastModified === file.lastModified)) {
       messages.push(`${file.name}: já está nesta seleção.`);
     } else {
-      selected.push({ file, kind });
+      const entry = { id: ++nextEntryId, file, kind, supporting: {}, previous: { mode: "auto", runId: "", name: "" } };
+      selected.push(entry);
+      if (kind === "cadoc") inspectEntry(entry);
       added++;
     }
   }
@@ -114,7 +253,28 @@ for (const [prefix, kind] of [["cadoc", "cadoc"], ["aux", "auxiliary"]]) {
 // Impede que um arquivo solto fora das áreas substitua a página.
 window.addEventListener("dragover", (e) => e.preventDefault());
 window.addEventListener("drop", (e) => e.preventDefault());
-$("clear-files").addEventListener("click", () => { selected.length = 0; resetResults(); renderFiles(); $("file-feedback").textContent = "Seleção limpa."; $("cadoc-input").focus(); });
+$("clear-files").addEventListener("click", () => {
+  selected.length = 0;
+  previousTargetId = null;
+  resetResults(); renderFiles();
+  $("file-feedback").textContent = "Seleção limpa.";
+  $("cadoc-input").focus();
+});
+
+function selectPreviousRun(run) {
+  if (analyzing) return;
+  const candidates = selected.filter(e => e.inspection?.requirements.some(r => r.automated));
+  const entry = candidates.find(e => e.id === previousTargetId) || (candidates.length === 1 ? candidates[0] : null);
+  document.querySelector('[data-view="upload"]').click();
+  if (!entry) {
+    $("file-feedback").textContent = "Escolha o CADOC de destino e use ‘Escolher no histórico’ no campo do documento anterior.";
+    return;
+  }
+  const requirement = entry.inspection.requirements.find(r => r.automated);
+  delete entry.supporting[requirement.id];
+  entry.previous = { mode: "history", runId: run.id, name: run.name };
+  resetResults(); renderFiles();
+}
 
 function resetResults() {
   $("analysis-results").replaceChildren();
@@ -130,7 +290,7 @@ function textElement(tag, text, className) {
 
 const conclusions = {
   inconsistencies: "Inconsistências encontradas",
-  pending_evidence: "Sem inconsistências locais; evidências pendentes",
+  pending_evidence: "Evidências pendentes",
   outside_package_scope: "Competência fora da cobertura do pacote",
   execution_error: "Erro de execução",
   unsupported_document: "Documento não suportado",
@@ -146,7 +306,7 @@ function linkButton(label, href) {
   return link;
 }
 
-function showReport(file, report, target = $("analysis-results")) {
+function showReport(file, report, target = $("analysis-results"), selectedEntry = null) {
   const card = document.createElement("article");
   card.className = "card result-card";
   card.append(textElement("h2", file.name), textElement("p", conclusions[report.conclusion] || report.conclusion, "result-conclusion"));
@@ -165,6 +325,48 @@ function showReport(file, report, target = $("analysis-results")) {
     coverage.append(textElement("p", `${dimension.name}: ${dimension.rules} regra(s) · ${dimension.rules ? "cobertura parcial" : "não avaliada"}`, "help"));
   }
   card.append(coverage);
+  const reference = report.previous_document;
+  if (reference) {
+    const section = textElement("section", "", "reference-result");
+    section.append(textElement("h3", "Documento anterior"));
+    if (reference.file) {
+      const prior = reference.file;
+      section.append(textElement("p", `${prior.name} · CADOC ${prior.document_code || "—"} · ${prior.period || "—"} · Remetente ${prior.reporter || "—"}`));
+      section.append(textElement("p", `SHA-256: ${prior.sha256}`, "result-evidence"));
+      if (reference.selection.run_id) section.append(textElement("p", `Execução de origem: ${reference.selection.run_id}`, "help"));
+    } else {
+      section.append(textElement("p", reference.selection.reason));
+      for (const run of reference.selection.candidates || []) {
+        const choose = textElement("button", `Usar ${run.name} · ${run.id.slice(0, 8)}`, "button secondary");
+        choose.addEventListener("click", () => { previousTargetId = selectedEntry?.id || null; selectPreviousRun(run); });
+        section.append(choose);
+      }
+    }
+    for (const result of report.results.filter(r => "comparisons" in r)) {
+      section.append(textElement("p", `${result.id} · ${statuses[result.status]} · ${result.message}`));
+      if (result.comparisons.length) {
+        const details = document.createElement("details");
+        details.append(textElement("summary", `Valores comparados (${result.comparisons.length} de ${result.comparison_count})`));
+        for (const comparison of result.comparisons) {
+          details.append(textElement("p", `${Object.entries(comparison.key).map(([k, v]) => `${k}: ${v}`).join(" · ")} — ${statuses[comparison.status]}\nAnterior (${comparison.previous_path}): ${comparison.expected}\nAtual (${comparison.path}): ${comparison.observed}\nDiferença (atual − anterior): ${comparison.difference}`, "result-evidence"));
+        }
+        section.append(details);
+      }
+      if (result.unmatched_count) {
+        const details = document.createElement("details");
+        details.append(textElement("summary", `Chaves sem correspondência (${result.unmatched_keys.length} de ${result.unmatched_count})`));
+        for (const entry of result.unmatched_keys) details.append(textElement("p", `${entry.group} · ${Object.entries(entry.key).map(([k, v]) => `${k}: ${v}`).join(" · ")} · Ausente no arquivo ${entry.missing_in === "previous" ? "anterior" : "atual"}`, "result-evidence"));
+        section.append(details);
+      }
+    }
+    card.append(section);
+  }
+  if (report.attachments?.length) {
+    const attachments = document.createElement("details");
+    attachments.append(textElement("summary", `Documentos auxiliares (${report.attachments.length})`));
+    for (const attachment of report.attachments) attachments.append(textElement("p", `${attachment.document_label ? `${attachment.document_label}: ` : ""}${attachment.name} · Anexado, não avaliado`, "help"));
+    card.append(attachments);
+  }
   const filters = document.createElement("div");
   filters.className = "result-filters";
   function filter(label, options) {
@@ -208,6 +410,7 @@ function showReport(file, report, target = $("analysis-results")) {
   actions.className = "action-row";
   const root = `/api/runs/${report.storage.run_id}`;
   actions.append(linkButton("Baixar PDF", `${root}/pdf`), linkButton("Baixar JSON", `${root}/json`), linkButton("XML original", `${root}/xml`));
+  if (reference?.file) actions.append(linkButton("XML anterior", `${root}/previous`));
   card.append(actions);
   target.append(card);
 }
@@ -223,31 +426,51 @@ function postJSON(path, value) {
 }
 
 $("analyze-button").addEventListener("click", async () => {
-  if (analyzing || !$("current-period").reportValidity()) return;
+  if (analyzing || selected.some(entry => entry.inspectPending) || !$("current-period").reportValidity()) return;
+  const cadocs = selected.filter(entry => entry.kind === "cadoc");
+  for (const entry of cadocs) {
+    const previous = entry.inspection?.requirements.find(r => r.automated);
+    if (previous && entry.previous.mode === "upload" && !entry.supporting[previous.id]) {
+      $("file-feedback").textContent = `${entry.file.name}: selecione o XML anterior ou escolha outra origem.`; return;
+    }
+    if (previous && entry.previous.mode === "history" && !entry.previous.runId) {
+      $("file-feedback").textContent = `${entry.file.name}: selecione a execução anterior no histórico.`; return;
+    }
+  }
   analyzing = true;
   resetResults(); renderFiles();
   $("analysis-results").hidden = false;
-  const cadocs = selected.filter(entry => entry.kind === "cadoc");
   const auxiliaries = selected.filter(entry => entry.kind === "auxiliary");
   let completed = 0;
   try {
     const batch = await postJSON("/api/batches", { label: `Lote de ${cadocs.length} CADOC(s)` });
+    const uploadAttachment = file => getJSON(`/api/batches/${batch.id}/attachments`, { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-CADOC-Request": "1", "X-File-Name": encodeURIComponent(file.name) }, body: file });
+    const commonIds = [];
     for (const { file } of auxiliaries) {
-      await getJSON(`/api/batches/${batch.id}/attachments`, { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-CADOC-Request": "1", "X-File-Name": encodeURIComponent(file.name) }, body: file });
+      commonIds.push((await uploadAttachment(file)).id);
     }
-    for (const [index, { file }] of cadocs.entries()) {
+    for (const [index, entry] of cadocs.entries()) {
+      const { file } = entry;
       $("file-feedback").textContent = `Analisando ${index + 1} de ${cadocs.length}: ${file.name}`;
       try {
+        const supportingFiles = {};
+        for (const [requirementId, attachment] of Object.entries(entry.supporting)) supportingFiles[requirementId] = (await uploadAttachment(attachment)).id;
         const headers = { "Content-Type": "application/xml", "X-CADOC-Request": "1", "X-File-Name": encodeURIComponent(file.name), "X-Batch-ID": batch.id, "X-Package-Hash": $("analysis-package").value, "X-Global-Package-Hash": $("global-package").value };
         if ($("current-period").value) headers["X-Current-Period"] = $("current-period").value;
+        headers["X-Attachment-IDs"] = JSON.stringify([...commonIds, ...Object.values(supportingFiles)]);
+        headers["X-Supporting-Files"] = JSON.stringify(supportingFiles);
+        if (entry.inspection?.requirements.some(r => r.automated)) {
+          if (entry.previous.mode === "history") headers["X-Previous-Run-ID"] = entry.previous.runId;
+          if (entry.previous.mode === "none") headers["X-Previous-Mode"] = "none";
+        }
         const report = await getJSON("/api/analyze", { method: "POST", headers, body: file });
-        showReport(file, report);
+        showReport(file, report, $("analysis-results"), entry);
         completed++;
       } catch (error) {
         $("analysis-results").append(textElement("p", `${file.name}: ${error.message}`, "notice"));
       }
     }
-    $("file-feedback").textContent = `${completed} de ${cadocs.length} análise(s) salva(s). ${auxiliaries.length} auxiliar(es) anexado(s), sem avaliação.`;
+    $("file-feedback").textContent = `${completed} de ${cadocs.length} análise(s) salva(s).`;
   } catch (error) {
     $("file-feedback").textContent = `Falha ao preparar o lote: ${error.message}`;
   } finally {
@@ -283,6 +506,9 @@ async function loadHistory(more = false) {
         finally { repeat.disabled = false; }
       });
       actions.append(open, linkButton("PDF", `/api/runs/${run.id}/pdf`), repeat);
+      const previous = textElement("button", "Usar como anterior", "button secondary");
+      previous.addEventListener("click", () => selectPreviousRun(run));
+      actions.append(previous);
       row.append(actions); $("history-list").append(row);
     }
     historyOffset += response.items.length;
@@ -318,7 +544,7 @@ async function loadPackages() {
     const previous = $(id).value;
     $(id).replaceChildren();
     if (id === "analysis-package") {
-      const automatic = textElement("option", "Automática por CADOC · pacotes iniciais v1.0.0");
+      const automatic = textElement("option", "Automática por CADOC · pacotes padrão");
       automatic.value = ""; $(id).append(automatic);
     }
     for (const item of response.items.filter(p => id === "draft-parent" || (id === "global-package" ? p.scope === "global" : p.scope !== "global"))) {
@@ -330,11 +556,12 @@ async function loadPackages() {
   $("package-list").replaceChildren();
   for (const item of response.items) $("package-list").append(textElement("div", `${item.scope === "global" ? "Globais" : `${item.cadoc} · ${item.layout}`} · v${item.version} · ${item.status} · ${item.reviewer ? `Revisor: ${item.reviewer}` : "Sem revisão local registrada"}`, "package-row"));
   updatePackageLabel();
+  refreshIdentifications();
 }
 function updatePackageLabel() {
   $("package-label").textContent = $("analysis-package").selectedOptions[0]?.textContent || "Indisponível";
 }
-$("analysis-package").addEventListener("change", updatePackageLabel);
+$("analysis-package").addEventListener("change", () => { updatePackageLabel(); refreshIdentifications(); });
 
 async function loadDrafts() {
   const response = await getJSON("/api/drafts");
@@ -437,6 +664,7 @@ $("review-form").addEventListener("submit", async event => {
     const published = await postJSON(`/api/drafts/${draft.id}/publish`, { revision: draft.revision, reviewer: $("reviewer").value, reason: $("review-reason").value, confirmed: $("review-confirm").checked });
     await loadPackages(); await loadDrafts(); await openDraft(draft.id);
     $(draft.payload.manifest.scope === "global" ? "global-package" : "analysis-package").value = published.hash; updatePackageLabel();
+    refreshIdentifications();
     $("rules-feedback").textContent = published.export_warning || "Versão revisada publicada. Disponível para novas análises.";
   } catch (error) { $("rules-feedback").textContent = error.message; }
 });

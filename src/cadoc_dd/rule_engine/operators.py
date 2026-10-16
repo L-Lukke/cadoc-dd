@@ -6,6 +6,7 @@ import re
 
 from cadoc_dd.validation.xsd import validate_schema
 from cadoc_dd.ingestion.periods import normalize_period
+from cadoc_dd.ingestion.reference import previous_period
 
 
 class NotEvaluated(ValueError):
@@ -125,9 +126,74 @@ def external(ctx, p):
     raise NotEvaluated(p["reason"])
 
 
+def previous_balance(ctx, p):
+    reference = ctx.previous
+    if reference is None or reference.document is None:
+        raise NotEvaluated(ctx.report["previous_document"].get("parse_error") or
+                           ctx.report["previous_document"]["selection"].get("reason") or
+                           "Documento anterior indisponível para comparação.")
+    current_root = ctx.document.tree.getroot()
+    previous_root = reference.document.tree.getroot()
+    for attribute in p["identity_attributes"]:
+        if required_value(current_root, attribute) != required_value(previous_root, attribute):
+            raise NotEvaluated(f"Documento anterior incompatível: {attribute} diferente.")
+    try:
+        expected_period = previous_period(required_value(current_root, p["period_attribute"]), p["period_format"])
+        actual_period = normalize_period(required_value(previous_root, p["period_attribute"]), p["period_format"])
+    except ValueError as exc:
+        raise NotEvaluated("Competência inválida no par de documentos.") from exc
+    if expected_period != actual_period:
+        raise NotEvaluated(f"Competência anterior esperada: {expected_period}; informada: {actual_period}.")
+    blocked = [rid for rid in p["previous_requires"] if ctx.previous_checks.get(rid) != "passed"]
+    if blocked:
+        raise NotEvaluated("Documento anterior não atende aos pré-requisitos: " + ", ".join(blocked))
+
+    pairs, missing = [], 0
+    for group in p["groups"]:
+        def index(context):
+            entries = {}
+            for node in nodes(context, group["selector"]):
+                key = tuple(required_value(node, attribute) for attribute in group["keys"])
+                if key in entries:
+                    raise NotEvaluated("Chaves duplicadas impedem a comparação entre competências.")
+                entries[key] = node
+            return entries
+
+        current, previous = index(ctx), index(reference)
+        for key in sorted(current.keys() ^ previous.keys()):
+            missing += 1
+            if len(ctx.unmatched_keys) < 100:
+                ctx.unmatched_keys.append({"group": group["selector"], "key": dict(zip(group["keys"], key)),
+                                           "missing_in": "previous" if key in current else "current"})
+        pairs.append((group, current, previous))
+    ctx.unmatched_count = missing
+    if missing:
+        raise NotEvaluated(f"Chaves sem correspondência entre competências: {missing}. Saldos ausentes não são considerados zero.")
+
+    failures = []
+    with localcontext() as context:
+        context.prec = 80
+        for group, current, previous in pairs:
+            for key, node in current.items():
+                actual = Decimal(required_value(node, p["current_attribute"]))
+                expected = Decimal(required_value(previous[key], p["previous_attribute"]))
+                difference = actual - expected
+                failed = abs(difference) > Decimal(p["tolerance"])
+                comparison = issue(path_of(ctx, node, p["current_attribute"]), expected, actual,
+                                   previous_path=path_of(reference, previous[key], p["previous_attribute"]),
+                                   key=dict(zip(group["keys"], key)), difference=str(difference),
+                                   status="failed" if failed else "passed")
+                ctx.comparison_count += 1
+                if len(ctx.comparisons) < 100:
+                    ctx.comparisons.append(comparison)
+                if failed:
+                    failures.append(comparison)
+    return failures
+
+
 OPERATORS = {
     "non_empty": non_empty, "xml_parse": xml_parse, "declaration": declaration,
     "xsd": xsd, "attribute_pattern": attribute_pattern, "attribute_set": attribute_set,
     "unique": unique, "period": period, "balance": balance,
-    "group_sum": group_sum, "external": external,
+    "group_sum": group_sum, "external": external, "previous_balance": previous_balance,
 }

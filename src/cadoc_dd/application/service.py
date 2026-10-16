@@ -4,15 +4,17 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 import re
+from types import SimpleNamespace
 from uuid import uuid4
 
 from cadoc_dd.ingestion.xml_reader import InputError, MAX_BYTES, read_xml
 from cadoc_dd.ingestion.periods import normalize_period
+from cadoc_dd.ingestion.reference import PreviousInput
 from cadoc_dd.rule_engine.operators import NotEvaluated, OPERATORS
 from cadoc_dd.rule_engine.package import PackageError, digest, select_package
 from cadoc_dd.rule_engine.global_rules import GLOBAL_OPERATORS, load_global_package
 
-ENGINE_VERSION = "1.2.0"
+ENGINE_VERSION = "1.3.0"
 MAX_EVIDENCE_PER_RULE = 100
 
 
@@ -25,6 +27,12 @@ class Context:
     current_period: str
     report: dict = field(default_factory=dict)
     observations: list = field(default_factory=list)
+    previous: object = None
+    previous_checks: dict = field(default_factory=dict)
+    comparisons: list = field(default_factory=list)
+    comparison_count: int = 0
+    unmatched_keys: list = field(default_factory=list)
+    unmatched_count: int = 0
 
 
 def evaluate_rules(ctx, package, scope, operators):
@@ -34,6 +42,8 @@ def evaluate_rules(ctx, package, scope, operators):
         result.update(scope=scope, package_id=package.manifest["id"], package_version=package.manifest["version"],
                       status="passed", message=rule["message"], occurrences=0, evidence=[])
         ctx.observations = []
+        ctx.comparisons, ctx.unmatched_keys = [], []
+        ctx.comparison_count = ctx.unmatched_count = 0
         blocked = [rid for rid in rule["depends_on"] if by_id[rid]["status"] != "passed"]
         if blocked:
             result.update(status="not_evaluated", message="Pré-requisitos não atendidos: " + ", ".join(blocked))
@@ -53,6 +63,11 @@ def evaluate_rules(ctx, package, scope, operators):
                 result.update(status="error", message="Erro de execução da regra; nenhuma aprovação foi atribuída.")
         if scope == "global":
             result["observations"] = ctx.observations
+        if rule["operator"] == "previous_balance":
+            result.update(comparisons=ctx.comparisons, comparison_count=ctx.comparison_count,
+                          comparisons_truncated=ctx.comparison_count > len(ctx.comparisons),
+                          unmatched_keys=ctx.unmatched_keys, unmatched_count=ctx.unmatched_count,
+                          unmatched_truncated=ctx.unmatched_count > len(ctx.unmatched_keys))
         result["evidence_truncated"] = result["occurrences"] > len(result["evidence"])
         results.append(result)
         by_id[rule["id"]] = result
@@ -64,7 +79,7 @@ def summarize(results):
     return {"rules": len(results), "passed": counts["passed"], "failed": counts["failed"], "not_evaluated": counts["not_evaluated"], "errors": counts["error"], "warnings": sum(r["status"] == "failed" and r["severity"] == "warning" for r in results)}
 
 
-def analyze(raw: bytes, *, filename="documento.xml", package=None, current_period=None, global_package=None, entry_point="engine"):
+def analyze(raw: bytes, *, filename="documento.xml", package=None, current_period=None, global_package=None, entry_point="engine", previous=None):
     if len(raw) > MAX_BYTES:
         raise InputError("Arquivo acima de 25 MB.")
     package = package or select_package(raw)
@@ -85,7 +100,7 @@ def analyze(raw: bytes, *, filename="documento.xml", package=None, current_perio
     metadata = {}
     if document:
         root = document.tree.getroot()
-        metadata = {"root": root.tag, "period": root.get("dataBase"), "document_code": root.get("codigoDocumento")}
+        metadata = {"root": root.tag, "period": root.get("dataBase"), "document_code": root.get("codigoDocumento"), "reporter": root.get("cnpj")}
     report = {
         "engine_version": ENGINE_VERSION,
         "execution_id": uuid4().hex,
@@ -97,6 +112,37 @@ def analyze(raw: bytes, *, filename="documento.xml", package=None, current_perio
         "global_package": {"id": global_package.manifest["id"], "version": global_package.manifest["version"], "status": global_package.manifest["status"], "sha256": global_package.hash, "snapshot": global_package.snapshot},
     }
     ctx.report = report
+    cross_rules = [rule for rule in package.rules if rule["operator"] == "previous_balance"]
+    if cross_rules:
+        previous = previous or PreviousInput()
+        reference_info = {"selection": previous.selection, "file": None, "checks": []}
+        report["previous_document"] = reference_info
+        if previous.raw is not None:
+            if len(previous.raw) > MAX_BYTES:
+                raise InputError("Documento anterior acima de 25 MB.")
+            reference_info["file"] = {"name": previous.filename, "bytes": len(previous.raw), "sha256": digest(previous.raw)}
+            prior_document, prior_error = None, None
+            try:
+                prior_document = read_xml(previous.raw)
+            except (InputError, UnicodeError) as exc:
+                prior_error = str(exc) if isinstance(exc, InputError) else "Codificação inválida."
+                reference_info["parse_error"] = "Documento anterior: " + prior_error
+            if prior_document:
+                root = prior_document.tree.getroot()
+                reference_info["file"].update(period=root.get("dataBase"), document_code=root.get("codigoDocumento"), reporter=root.get("cnpj"))
+            reference = Context(previous.raw, prior_document, prior_error, package, current_period)
+            required = {rid for rule in cross_rules for rid in rule["parameters"]["previous_requires"]}
+            by_id = {rule["id"]: rule for rule in package.rules}
+            pending = list(required)
+            while pending:
+                for rid in by_id[pending.pop()]["depends_on"]:
+                    if rid not in required:
+                        required.add(rid)
+                        pending.append(rid)
+            prior_package = SimpleNamespace(manifest=package.manifest, rules=[rule for rule in package.rules if rule["id"] in required])
+            checks = evaluate_rules(reference, prior_package, "cadoc", OPERATORS)
+            reference_info["checks"] = checks
+            ctx.previous, ctx.previous_checks = reference, {r["id"]: r["status"] for r in checks}
     cadoc_results = evaluate_rules(ctx, package, "cadoc", OPERATORS)
     global_results = evaluate_rules(ctx, global_package, "global", GLOBAL_OPERATORS)
     results = cadoc_results + global_results

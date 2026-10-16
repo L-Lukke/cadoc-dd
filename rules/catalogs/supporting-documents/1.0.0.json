@@ -1,0 +1,293 @@
+{
+  "id": "supporting-documents",
+  "version": "1.0.0",
+  "cadocs": {
+    "8011": [
+      {
+        "id": "previous-xml",
+        "label": "CADOC 8011 do mês anterior",
+        "rule_ids": [
+          "A001"
+        ],
+        "accept": [
+          ".xml"
+        ],
+        "role": "previous",
+        "optional": false
+      },
+      {
+        "id": "crd-activation",
+        "label": "Cadastro de ativação no CRD",
+        "rule_ids": [
+          "VCRD0005"
+        ],
+        "accept": [
+          ".xml",
+          ".pdf",
+          ".csv",
+          ".xlsx"
+        ],
+        "role": "manual",
+        "optional": false
+      },
+      {
+        "id": "expected-reports",
+        "label": "Relação de remessas esperadas",
+        "rule_ids": [
+          "VCRD3001"
+        ],
+        "accept": [
+          ".xml",
+          ".pdf",
+          ".csv",
+          ".xlsx"
+        ],
+        "role": "manual",
+        "optional": false
+      },
+      {
+        "id": "cnpj-register",
+        "label": "Cadastro de CNPJs da Receita Federal",
+        "rule_ids": [
+          "E002"
+        ],
+        "accept": [
+          ".xml",
+          ".pdf",
+          ".csv",
+          ".xlsx"
+        ],
+        "role": "manual",
+        "optional": false
+      },
+      {
+        "id": "group-membership",
+        "label": "Composição dos grupos Petrobras e Eletrobras",
+        "rule_ids": [
+          "LOCAL8011-ABRANGENCIA"
+        ],
+        "accept": [
+          ".xml",
+          ".pdf",
+          ".csv",
+          ".xlsx"
+        ],
+        "role": "manual",
+        "optional": false
+      },
+      {
+        "id": "operations",
+        "label": "Relação das operações reportadas",
+        "rule_ids": [
+          "LOCAL8011-ABRANGENCIA"
+        ],
+        "accept": [
+          ".xml",
+          ".pdf",
+          ".csv",
+          ".xlsx"
+        ],
+        "role": "manual",
+        "optional": false
+      }
+    ],
+    "4010": [
+      {
+        "id": "cosif",
+        "label": "Elenco COSIF vigente",
+        "rule_ids": [
+          "LOCAL4010-COSIF"
+        ],
+        "accept": [
+          ".xml",
+          ".pdf",
+          ".csv",
+          ".xlsx"
+        ],
+        "role": "manual",
+        "optional": false
+      },
+      {
+        "id": "source-balances",
+        "label": "Balancete de origem",
+        "rule_ids": [
+          "LOCAL4010-ABRANGENCIA"
+        ],
+        "accept": [
+          ".xml",
+          ".pdf",
+          ".csv",
+          ".xlsx"
+        ],
+        "role": "manual",
+        "optional": false
+      },
+      {
+        "id": "required-accounts",
+        "label": "Relação de contas devidas",
+        "rule_ids": [
+          "LOCAL4010-ABRANGENCIA"
+        ],
+        "accept": [
+          ".xml",
+          ".pdf",
+          ".csv",
+          ".xlsx"
+        ],
+        "role": "manual",
+        "optional": false
+      },
+      {
+        "id": "crd-history",
+        "label": "Histórico de remessas no CRD",
+        "rule_ids": [
+          "LOCAL4010-HISTORICO-REMESSA",
+          "LOCAL4010-SEQUENCIA"
+        ],
+        "accept": [
+          ".xml",
+          ".pdf",
+          ".csv",
+          ".xlsx"
+        ],
+        "role": "manual",
+        "optional": false
+      },
+      {
+        "id": "reporting-start",
+        "label": "Comprovante de início da obrigação",
+        "rule_ids": [
+          "LOCAL4010-SEQUENCIA"
+        ],
+        "accept": [
+          ".xml",
+          ".pdf",
+          ".csv",
+          ".xlsx"
+        ],
+        "role": "manual",
+        "optional": false
+      },
+      {
+        "id": "submission-receipt",
+        "label": "Protocolo de envio",
+        "rule_ids": [
+          "LOCAL4010-PRAZO"
+        ],
+        "accept": [
+          ".xml",
+          ".pdf",
+          ".csv",
+          ".xlsx"
+        ],
+        "role": "manual",
+        "optional": false
+      },
+      {
+        "id": "business-calendar",
+        "label": "Calendário de dias úteis",
+        "rule_ids": [
+          "LOCAL4010-PRAZO"
+        ],
+        "accept": [
+          ".xml",
+          ".pdf",
+          ".csv",
+          ".xlsx"
+        ],
+        "role": "manual",
+        "optional": false
+      },
+      {
+        "id": "institution-register",
+        "label": "Cadastro e autorização da instituição",
+        "rule_ids": [
+          "LOCAL4010-OBRIGATORIEDADE"
+        ],
+        "accept": [
+          ".xml",
+          ".pdf",
+          ".csv",
+          ".xlsx"
+        ],
+        "role": "manual",
+        "optional": false
+      },
+      {
+        "id": "cnpj-incorporation",
+        "label": "Comprovante de constituição do CNPJ",
+        "rule_ids": [
+          "LOCAL4010-OBRIGATORIEDADE"
+        ],
+        "accept": [
+          ".xml",
+          ".pdf",
+          ".csv",
+          ".xlsx"
+        ],
+        "role": "manual",
+        "optional": false
+      },
+      {
+        "id": "reporting-exemption",
+        "label": "Dispensa de envio",
+        "rule_ids": [
+          "LOCAL4010-OBRIGATORIEDADE"
+        ],
+        "accept": [
+          ".xml",
+          ".pdf",
+          ".csv",
+          ".xlsx"
+        ],
+        "role": "manual",
+        "optional": true
+      },
+      {
+        "id": "unicad",
+        "label": "Responsáveis no Unicad — códigos 051 e 079",
+        "rule_ids": [
+          "LOCAL4010-UNICAD"
+        ],
+        "accept": [
+          ".xml",
+          ".pdf",
+          ".csv",
+          ".xlsx"
+        ],
+        "role": "manual",
+        "optional": false
+      },
+      {
+        "id": "crd-processing",
+        "label": "Resultado de processamento no CRD",
+        "rule_ids": [
+          "LOCAL4010-CRD"
+        ],
+        "accept": [
+          ".xml",
+          ".pdf",
+          ".csv",
+          ".xlsx"
+        ],
+        "role": "manual",
+        "optional": false
+      },
+      {
+        "id": "crd-checks",
+        "label": "Críticas de qualidade do CRD",
+        "rule_ids": [
+          "LOCAL4010-CRD"
+        ],
+        "accept": [
+          ".xml",
+          ".pdf",
+          ".csv",
+          ".xlsx"
+        ],
+        "role": "manual",
+        "optional": false
+      }
+    ]
+  }
+}

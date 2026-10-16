@@ -21,7 +21,7 @@
       <button class="nav-item" data-view="rules"><span aria-hidden="true">☷</span> Catálogo de regras</button>
       <button class="nav-item" data-view="roadmap"><span aria-hidden="true">⌘</span> Evolução do projeto</button>
     </nav>
-    <div class="sidebar-bottom"><span class="local-tag"><span class="dot"></span> Execução local</span><small>CADOC DD · Nível 1</small></div>
+    <div class="sidebar-bottom"><span class="local-tag"><span class="dot"></span> Execução local</span><small>CADOC DD · Validação de documentos</small></div>
   </aside>
   <div class="shell">
     <header class="topbar"><div>CADOC DD <span>/</span> <strong id="breadcrumb">Nova análise</strong></div><span class="prototype">4010 / 8011 · VALIDAÇÃO LOCAL</span></header>
@@ -32,13 +32,14 @@
         <div class="upload-layout"><div>
           <section class="card upload-card"><div class="card-heading"><div><h2>Arquivos da análise</h2></div><span class="pill">XML</span></div>
             <div class="dropzone" id="cadoc-drop"><span class="upload-icon" aria-hidden="true">↥</span><h3>Arraste os CADOCs aqui</h3><label class="button primary file-button" for="cadoc-input">Selecionar CADOCs <span aria-hidden="true">＋</span></label><input class="file-input" id="cadoc-input" type="file" accept=".xml" multiple><small>Arquivos .xml · até 25 MB por arquivo</small></div>
-            <div class="aux-heading"><div><h3>Documentos auxiliares <span class="optional">Anexados, não avaliados</span></h3></div></div>
-            <div class="aux-drop" id="aux-drop"><span class="aux-icon" aria-hidden="true">＋</span><div><strong>Selecionar documentos</strong><small>PDF, CSV, XLSX ou XML · até 25 MB por arquivo</small></div><label class="button secondary file-button" for="aux-input">Adicionar</label><input class="file-input" id="aux-input" type="file" accept=".pdf,.csv,.xlsx,.xml" multiple></div>
             <div class="file-list-heading"><h3>Arquivos selecionados <span id="file-count" class="count">0</span></h3><button id="clear-files" class="text-button" disabled>Limpar lista</button></div>
             <div id="empty-files" class="empty-files">Nenhum arquivo selecionado.</div><ul id="file-list" class="file-list" aria-label="Arquivos selecionados"></ul>
             <p id="file-feedback" class="feedback" role="status" aria-live="polite"></p>
+            <details class="other-attachments"><summary>Outros anexos do lote</summary>
+              <div class="aux-drop" id="aux-drop"><span class="aux-icon" aria-hidden="true">＋</span><div><strong>Documentos adicionais</strong><small>Compartilhados entre os CADOCs deste lote · PDF, CSV, XLSX ou XML</small></div><label class="button secondary file-button" for="aux-input">Adicionar</label><input class="file-input" id="aux-input" type="file" accept=".pdf,.csv,.xlsx,.xml" multiple></div>
+            </details>
           </section>
-          <div class="privacy-note"><span aria-hidden="true">◎</span><p>XMLs, auxiliares e resultados são salvos no banco local. Auxiliares são anexados, sem validação de conteúdo.</p></div>
+          <div class="privacy-note"><span aria-hidden="true">◎</span><p>Arquivos e resultados ficam no banco local. Documentos marcados para revisão manual permanecem pendentes após o envio.</p></div>
         </div><aside class="summary-column">
           <section class="card summary"><h2>Resumo do lote</h2><dl><div><dt>CADOCs</dt><dd id="cadoc-count">0</dd></div><div><dt>Documentos auxiliares</dt><dd id="aux-count">0</dd></div><div><dt>Tamanho total</dt><dd id="total-size">0 KB</dd></div></dl><div class="package"><span class="package-icon" aria-hidden="true">☷</span><div>Pacote de regras<small id="package-label">Carregando catálogo…</small></div></div><label class="field-label" for="analysis-package">Versão de regras</label><select id="analysis-package"></select><label class="field-label" for="global-package">Regras globais</label><select id="global-package"></select><label class="field-label" for="current-period">Competência corrente (AAAAMM)</label><input id="current-period" placeholder="Mês atual" pattern="[0-9]{4}(0[1-9]|1[0-2])" maxlength="6"><button id="analyze-button" class="button primary analyze-button" disabled aria-describedby="analysis-help">Iniciar análise <span aria-hidden="true">→</span></button><p id="analysis-help" class="help">XML original, regras, resultado e PDF ficam no histórico.</p></section>
         </aside></div>
@@ -92,7 +93,7 @@
           <p class="help">Registro de revisão local. Não equivale a aprovação do regulador.</p>
         </section>
       </section>
-      <section id="view-roadmap" class="view" hidden><div class="roadmap-grid"><article class="card"><span class="roadmap-number">01</span><span class="pill">Implementado</span><h2>Validação automática</h2><p>Leitura segura de XML, identificação de leiaute, regras externas, achados rastreáveis, SQLite e relatório PDF.</p><ul><li>Estrutura, campos e domínios</li><li>Execução por versão de regra</li><li>Evidências por ocorrência</li></ul></article><article class="card"><span class="roadmap-number">02</span><span class="pill">Planejado</span><h2>Validação cruzada</h2><p>Conciliação entre CADOCs, períodos e documentos auxiliares com metodologias e tolerâncias explícitas.</p><ul><li>Comparação entre competências</li><li>Reconciliação com a origem</li><li>Histórico de revisões</li></ul></article><article class="card"><span class="roadmap-number">03</span><span class="pill">Planejado</span><h2>Governança</h2><p>Gestão de responsabilidades, metadados, aprovações e planos de ação orientada pelo DAMA-DMBOK.</p><ul><li>Responsáveis e aprovações</li><li>Linhagem e trilha de auditoria</li><li>Indicadores e revisão humana</li></ul></article></div></section>
+      <section id="view-roadmap" class="view" hidden><div class="roadmap-grid"><article class="card"><span class="roadmap-number">01</span><span class="pill">Implementado</span><h2>Validação automática</h2><p>Leitura segura de XML, identificação de leiaute, regras externas, achados rastreáveis, SQLite e relatório PDF.</p><ul><li>Estrutura, campos e domínios</li><li>Execução por versão de regra</li><li>Evidências por ocorrência</li></ul></article><article class="card"><span class="roadmap-number">02</span><span class="pill">Parcial</span><h2>Validação cruzada</h2><p>Conciliação entre CADOCs, períodos e documentos auxiliares com metodologias e tolerâncias explícitas.</p><ul><li>A001 do 8011 disponível entre competências</li><li>Reconciliação com a origem</li><li>Histórico de revisões</li></ul></article><article class="card"><span class="roadmap-number">03</span><span class="pill">Planejado</span><h2>Governança</h2><p>Gestão de responsabilidades, metadados, aprovações e planos de ação orientada pelo DAMA-DMBOK.</p><ul><li>Responsáveis e aprovações</li><li>Linhagem e trilha de auditoria</li><li>Indicadores e revisão humana</li></ul></article></div></section>
       <footer><span>CADOC DD</span><span>Uso interno · Banco local</span></footer>
     </main>
   </div>

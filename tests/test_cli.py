@@ -12,6 +12,27 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class CliTests(unittest.TestCase):
+    def test_cli_previous_xml_and_history_selection(self):
+        with TemporaryDirectory() as directory:
+            args = [sys.executable, str(ROOT / "scripts/analyze.py"), str(ROOT / "examples/8011/8011_valido_202609.xml"), "--data-dir", directory, "--current-period", "202610"]
+            for extra, expected in [(["--previous-xml", str(ROOT / "examples/8011/8011_anterior_202608.xml")], "passed"), (["--no-previous"], "not_evaluated")]:
+                with self.subTest(extra=extra):
+                    process = subprocess.run(args + extra, capture_output=True, text=True, encoding="utf-8")
+                    self.assertEqual(process.returncode, 3, process.stderr)
+                    report = json.loads(process.stdout)
+                    self.assertEqual(next(r for r in report["results"] if r["id"] == "A001")["status"], expected)
+            previous_args = [*args[:2], str(ROOT / "examples/8011/8011_anterior_202608.xml"), *args[3:]]
+            previous_process = subprocess.run(previous_args, capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(previous_process.returncode, 3, previous_process.stderr)
+            previous_id = json.loads(previous_process.stdout)["storage"]["run_id"]
+            process = subprocess.run(args + ["--previous-run", previous_id], capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(process.returncode, 3, process.stderr)
+            report = json.loads(process.stdout)
+            self.assertEqual(next(r for r in report["results"] if r["id"] == "A001")["status"], "passed")
+            self.assertEqual(report["previous_document"]["selection"]["run_id"], previous_id)
+            invalid = subprocess.run(args + ["--previous-xml", str(ROOT / "examples/8011/missing.xml")], capture_output=True, text=True)
+            self.assertEqual(invalid.returncode, 2)
+
     def test_cli_4010_automatic_and_explicit_package(self):
         with TemporaryDirectory() as directory:
             args = [sys.executable, str(ROOT / "scripts/analyze.py"), str(ROOT / "examples/4010/4010_valido_202609.xml"), "--data-dir", directory, "--current-period", "202610"]

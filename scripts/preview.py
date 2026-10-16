@@ -11,6 +11,7 @@ from urllib.parse import unquote, urlsplit, parse_qs
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from cadoc_dd.application.workflow import execute, replay
+from cadoc_dd.application.supporting_documents import inspect_document
 from cadoc_dd.ingestion.xml_reader import InputError, MAX_BYTES
 from cadoc_dd.persistence.store import Store, ConflictError
 from cadoc_dd.rule_engine.catalog import Catalog
@@ -92,10 +93,11 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 run_id = parts[2]
                 if len(parts) == 3:
                     self.send_json(200, self.server.store.report(run_id))
-                elif parts[3] in ("pdf", "xml"):
+                elif parts[3] in ("pdf", "xml", "previous"):
                     kind = parts[3]
                     content = self.server.store.artifact(run_id, kind)
-                    self.send_content(200, content, "application/pdf" if kind == "pdf" else "application/xml", f"cadoc-{run_id}.{kind}")
+                    suffix = "anterior.xml" if kind == "previous" else kind
+                    self.send_content(200, content, "application/pdf" if kind == "pdf" else "application/xml", f"cadoc-{run_id}.{suffix}")
                 elif parts[3] == "json":
                     report = self.server.store.report(run_id)
                     self.send_content(200, json.dumps(report, ensure_ascii=False, indent=2).encode(), "application/json", f"cadoc-{run_id}.json")
@@ -113,19 +115,27 @@ class PreviewHandler(BaseHTTPRequestHandler):
             return
         try:
             parts = self.path.strip("/").split("/")
-            if self.path == "/api/analyze":
+            if self.path in ("/api/analyze", "/api/inspect"):
                 if self.headers.get_content_type() != "application/xml":
                     self.send_json(415, {"error": "Envie o conteúdo do XML."})
                     return
                 raw = self.read_body(MAX_BYTES)
                 name = self.filename()
                 fingerprint = self.headers.get("X-Package-Hash")
+                if self.path == "/api/inspect":
+                    package = self.server.store.package(fingerprint) if fingerprint else None
+                    self.send_json(200, inspect_document(raw, self.server.catalog.builtins, package))
+                    return
                 package = (self.server.store.package(fingerprint) if fingerprint else
                            select_package(raw, self.server.catalog.builtins, self.server.catalog.default_code))
                 report = execute(self.server.store, raw, filename=name, package=package,
                                  batch_id=self.headers.get("X-Batch-ID"), current_period=self.headers.get("X-Current-Period"),
                                  global_package=self.server.store.package(self.headers.get("X-Global-Package-Hash") or self.server.catalog.global_initial.hash),
-                                 entry_point="gui")
+                                 entry_point="gui", previous_mode=self.headers.get("X-Previous-Mode", "auto"),
+                                 previous_run_id=self.headers.get("X-Previous-Run-ID"),
+                                 previous_file_id=self.headers.get("X-Previous-File-ID"),
+                                 attachment_ids=json.loads(self.headers["X-Attachment-IDs"]) if "X-Attachment-IDs" in self.headers else None,
+                                 supporting_files=json.loads(self.headers["X-Supporting-Files"]) if "X-Supporting-Files" in self.headers else None)
                 self.send_json(200, report)
             elif self.path == "/api/batches":
                 value = self.read_json()

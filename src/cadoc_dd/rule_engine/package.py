@@ -15,8 +15,8 @@ from cadoc_dd.ingestion.xml_reader import InputError, read_xml
 from cadoc_dd.rule_engine.operators import OPERATORS
 
 ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_PACKAGE = ROOT / "rules/releases/8011/1.0.0"
-CONTRACTS = {"2.0.0": "engine.schema.json", "3.0.0": "engine-v3.schema.json"}
+DEFAULT_PACKAGE = ROOT / "rules/releases/8011/1.1.0"
+CONTRACTS = {"2.0.0": "engine.schema.json", "3.0.0": "engine-v3.schema.json", "4.0.0": "engine-v4.schema.json"}
 
 
 class PackageError(ValueError):
@@ -58,10 +58,27 @@ def build_package(manifest, rules, *, contract=None, xsd_raw=None, catalog=None)
                 raise PackageError(f"ID de regra duplicado: {rule['id']}")
             if not set(rule["depends_on"]).issubset(ids):
                 raise PackageError(f"Dependência ausente ou fora de ordem: {rule['id']}")
+            if rule["operator"] == "previous_balance":
+                required = set(rule["parameters"]["previous_requires"])
+                if not required.issubset(ids):
+                    raise PackageError("Pré-requisito do documento anterior ausente ou fora de ordem.")
+                by_id = {r["id"]: r for r in rules if r["id"] in ids}
+                pending = list(required)
+                while pending:
+                    item = by_id[pending.pop()]
+                    if item["operator"] in {"previous_balance", "external"}:
+                        raise PackageError("Pré-requisitos do documento anterior devem ser verificações locais.")
+                    for dependency in item["depends_on"]:
+                        if dependency not in required:
+                            required.add(dependency)
+                            pending.append(dependency)
             ids.add(rule["id"])
-            for key in ("selector", "detail_selector"):
-                if key in rule["parameters"]:
-                    selector = rule["parameters"][key]
+            parameter_sets = [rule["parameters"], *rule["parameters"].get("groups", [])]
+            for parameters in parameter_sets:
+                for key in ("selector", "detail_selector"):
+                    if key not in parameters:
+                        continue
+                    selector = parameters[key]
                     if re.search(r"(?:^|/)\s*@|attribute::|namespace::|\b(?:text|comment|processing-instruction)\s*\(", selector):
                         raise PackageError("Seletores devem retornar elementos, não atributos ou texto.")
                     expression = etree.XPath(selector, regexp=False)

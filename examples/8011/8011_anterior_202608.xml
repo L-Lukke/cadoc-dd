@@ -1,0 +1,25 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<documento dataBase="202608" codigoDocumento="8011" cnpj="00000000">
+ 
+	<poupancaPorEsfera esfera="govFederal" saldoAnterior="1234567890.12" resgates="0.00" aplicacoes="0.00" jurosIncorporados="0.00" ajustes="0.00" saldoAtual="1234567890.12"/>
+	<poupancaPorEsfera esfera="govEstaduais" saldoAnterior="1111111101.11" resgates="0.00" aplicacoes="0.00" jurosIncorporados="0.00" ajustes="0.00" saldoAtual="1111111101.11"/>
+	<poupancaPorEsfera esfera="govMunicipais" saldoAnterior="999999991.0" resgates="0.00" aplicacoes="0.00" jurosIncorporados="0.00" ajustes="0.00" saldoAtual="999999991.0"/>
+	<poupancaPorEsfera esfera="empFederais" saldoAnterior="899999991.9" resgates="0.00" aplicacoes="0.00" jurosIncorporados="0.00" ajustes="0.00" saldoAtual="899999991.9"/>
+	<poupancaPorEsfera esfera="empEstaduais" saldoAnterior="809999992.71" resgates="0.00" aplicacoes="0.00" jurosIncorporados="0.00" ajustes="0.00" saldoAtual="809999992.71"/>
+	<poupancaPorEsfera esfera="empMunicipais" saldoAnterior="801899992.78" resgates="0.00" aplicacoes="0.00" jurosIncorporados="0.00" ajustes="0.00" saldoAtual="801899992.78"/>
+	
+	
+	<poupancaPorCnpj cnpjDevedor="00394460" esfera="govFederal" saldoAnterior="717283945.05" resgates="0.00" aplicacoes="0.00" jurosIncorporados="0.00" ajustes="0.00" saldoAtual="717283945.05"/>
+	<poupancaPorCnpj cnpjDevedor="46393500" esfera="govEstaduais" saldoAnterior="655555550.55" resgates="0.00" aplicacoes="0.00" jurosIncorporados="0.00" ajustes="0.00" saldoAtual="655555550.55"/>
+	<poupancaPorCnpj cnpjDevedor="46392130" esfera="govMunicipais" saldoAnterior="599999995.49" resgates="0.00" aplicacoes="0.00" jurosIncorporados="0.00" ajustes="0.00" saldoAtual="599999995.49"/>
+	<poupancaPorCnpj cnpjDevedor="34164319" esfera="empFederais" saldoAnterior="549999995.95" resgates="0.00" aplicacoes="0.00" jurosIncorporados="0.00" ajustes="0.00" saldoAtual="549999995.95"/>
+	<poupancaPorCnpj cnpjDevedor="00082024" esfera="empEstaduais" saldoAnterior="504999996.35" resgates="0.00" aplicacoes="0.00" jurosIncorporados="0.00" ajustes="0.00" saldoAtual="504999996.35"/>
+	<poupancaPorCnpj cnpjDevedor="41657081" esfera="empMunicipais" saldoAnterior="500949996.38" resgates="0.00" aplicacoes="0.00" jurosIncorporados="0.00" ajustes="0.00" saldoAtual="500949996.38"/>
+	<poupancaPorCnpj cnpjDevedor="00489828" esfera="govFederal" saldoAnterior="517283945.07" resgates="0.00" aplicacoes="0.00" jurosIncorporados="0.00" ajustes="0.00" saldoAtual="517283945.07"/>
+	<poupancaPorCnpj cnpjDevedor="05504511" esfera="govEstaduais" saldoAnterior="455555550.56" resgates="0.00" aplicacoes="0.00" jurosIncorporados="0.00" ajustes="0.00" saldoAtual="455555550.56"/>
+	<poupancaPorCnpj cnpjDevedor="76417005" esfera="govMunicipais" saldoAnterior="399999995.51" resgates="0.00" aplicacoes="0.00" jurosIncorporados="0.00" ajustes="0.00" saldoAtual="399999995.51"/>
+	<poupancaPorCnpj cnpjDevedor="34028316" esfera="empFederais" saldoAnterior="349999995.95" resgates="0.00" aplicacoes="0.00" jurosIncorporados="0.00" ajustes="0.00" saldoAtual="349999995.95"/>
+	<poupancaPorCnpj cnpjDevedor="09769035" esfera="empEstaduais" saldoAnterior="304999996.36" resgates="0.00" aplicacoes="0.00" jurosIncorporados="0.00" ajustes="0.00" saldoAtual="304999996.36"/>
+	<poupancaPorCnpj cnpjDevedor="63242473" esfera="empMunicipais" saldoAnterior="300949996.4" resgates="0.00" aplicacoes="0.00" jurosIncorporados="0.00" ajustes="0.00" saldoAtual="300949996.4"/>
+ 
+</documento>

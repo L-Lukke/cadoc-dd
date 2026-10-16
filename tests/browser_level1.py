@@ -34,7 +34,7 @@ def main():
                 page.locator("#aux-input").set_input_files({"name": "apoio.csv", "mimeType": "text/csv", "buffer": b"valor\n1"})
                 page.locator("#current-period").fill("202610")
                 page.locator("#analyze-button").click()
-                expect(page.locator("#analysis-results")).to_contain_text("evidências pendentes")
+                expect(page.locator("#analysis-results")).to_contain_text("Evidências pendentes")
                 with page.expect_download() as download_info:
                     page.get_by_role("link", name="Baixar PDF", exact=True).click()
                 downloaded = download_info.value
@@ -44,7 +44,7 @@ def main():
                 Path("/tmp/cadoc-dd-level1.pdf").write_bytes(pdf)
 
                 page.locator('nav [data-view="rules"]').click()
-                page.locator("#draft-version").fill("1.1.0")
+                page.locator("#draft-version").fill("1.2.0")
                 page.get_by_role("button", name="Criar rascunho").click()
                 expect(page.locator("#draft-editor")).to_be_visible()
                 page.locator("#new-rule-id").fill("TESTE-CNPJ")
@@ -61,7 +61,7 @@ def main():
                 page.get_by_role("button", name="Publicar versão revisada").click()
                 expect(page.locator("#rules-feedback")).to_contain_text("Versão revisada publicada")
                 page.locator('nav [data-view="upload"]').click()
-                expect(page.locator("#package-label")).to_contain_text("1.1.0")
+                expect(page.locator("#package-label")).to_contain_text("1.2.0")
                 page.locator("#analyze-button").click()
                 expect(page.locator("#analysis-results")).to_contain_text("Inconsistências encontradas")
                 expect(page.locator("#analysis-results")).to_contain_text("TESTE-CNPJ")

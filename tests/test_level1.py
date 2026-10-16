@@ -127,7 +127,7 @@ class LevelOneTests(unittest.TestCase):
             self.store.register_package(build_package(parent.manifest, rules))
 
     def test_rule_configuration_revision_publication_and_execution(self):
-        draft = self.catalog.create(self.catalog.initial.hash, "1.1.0")
+        draft = self.catalog.create(self.catalog.initial.hash, "1.2.0")
         rule = deepcopy(next(r for r in draft["payload"]["rules"] if r["id"] == "LOCAL8011-CNPJ-REMETENTE"))
         rule.update(id="INTERNA-CNPJ", title="Teste de restrição adicional")
         rule["parameters"]["pattern"] = "12345678"
@@ -143,7 +143,7 @@ class LevelOneTests(unittest.TestCase):
         with self.assertRaises(ConflictError): self.catalog.save(draft["id"], draft["revision"], payload)
 
     def test_weaker_or_removed_inherited_rules_are_rejected(self):
-        draft = self.catalog.create(self.catalog.initial.hash, "1.1.0")
+        draft = self.catalog.create(self.catalog.initial.hash, "1.2.0")
         for change in ["remove", "tolerance", "severity"]:
             payload = deepcopy(draft["payload"])
             rule = next(r for r in payload["rules"] if r["id"] == "E001")
@@ -154,29 +154,29 @@ class LevelOneTests(unittest.TestCase):
                 self.catalog.save(draft["id"], draft["revision"], payload)
 
     def test_missing_review_and_stale_revision_are_rejected(self):
-        draft = self.catalog.create(self.catalog.initial.hash, "1.1.0")
+        draft = self.catalog.create(self.catalog.initial.hash, "1.2.0")
         with self.assertRaises(ValueError): self.catalog.publish(draft["id"], 1, "", "", False)
         self.catalog.save(draft["id"], 1, draft["payload"])
         with self.assertRaises(ConflictError): self.catalog.save(draft["id"], 1, draft["payload"])
         with self.assertRaises(ConflictError): self.catalog.publish(draft["id"], 1, "test", "test", True)
 
     def test_duplicate_version_publication_is_rejected_without_overwriting_review(self):
-        first = self.catalog.create(self.catalog.initial.hash, "1.1.0")
-        second = self.catalog.create(self.catalog.initial.hash, "1.1.0")
+        first = self.catalog.create(self.catalog.initial.hash, "1.2.0")
+        second = self.catalog.create(self.catalog.initial.hash, "1.2.0")
         published = self.catalog.publish(first["id"], 1, "Revisor original", "Teste", True)
         with self.assertRaises(ConflictError):
             self.catalog.publish(second["id"], 1, "Outro revisor", "Teste", True)
         self.assertEqual(next(p for p in self.store.packages() if p["hash"] == published["hash"])["reviewer"], "Revisor original")
 
     def test_json_export_failure_does_not_lose_publication(self):
-        draft = self.catalog.create(self.catalog.initial.hash, "1.1.0")
+        draft = self.catalog.create(self.catalog.initial.hash, "1.2.0")
         with patch.object(self.catalog, "export_package", side_effect=OSError("disk full")):
             published = self.catalog.publish(draft["id"], 1, "Revisor teste", "Teste", True)
         self.assertIn("export_warning", published)
         self.assertEqual(self.store.package(published["hash"]).manifest["status"], "reviewed")
 
     def test_invalid_selectors_and_contract_are_rejected_before_publication(self):
-        draft = self.catalog.create(self.catalog.initial.hash, "1.1.0")
+        draft = self.catalog.create(self.catalog.initial.hash, "1.2.0")
         for selector in ["count(/documento)", "unknown(/documento)", "/documento/@cnpj"]:
             payload = deepcopy(draft["payload"])
             rule = deepcopy(payload["rules"][4]); rule["id"] = "TESTE"

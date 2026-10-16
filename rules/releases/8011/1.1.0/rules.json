@@ -1,0 +1,922 @@
+[
+  {
+    "id": "VCRD1005",
+    "version": "1.0.0",
+    "title": "Arquivo não vazio",
+    "severity": "error",
+    "dimension": "completude",
+    "dama_area": "Data Quality Management",
+    "operator": "non_empty",
+    "parameters": {},
+    "depends_on": [],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Regras de Validação!A10:B10"
+      }
+    ],
+    "message": "Arquivo não vazio"
+  },
+  {
+    "id": "VCRD0001",
+    "version": "1.0.0",
+    "title": "XML bem formado e seguro",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "xml_parse",
+    "parameters": {},
+    "depends_on": [
+      "VCRD1005"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Regras de Validação!A4:B4"
+      }
+    ],
+    "message": "XML bem formado e seguro"
+  },
+  {
+    "id": "VCRD0028",
+    "version": "1.0.0",
+    "title": "Declaração XML obrigatória, versão 1.0",
+    "severity": "error",
+    "dimension": "completude",
+    "dama_area": "Data Quality Management",
+    "operator": "declaration",
+    "parameters": {
+      "attribute": "version",
+      "allowed": [
+        "1.0"
+      ]
+    },
+    "depends_on": [
+      "VCRD0001"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Regras de Validação!A8:B8; Dicionário!A4:E4"
+      }
+    ],
+    "message": "Declaração XML obrigatória, versão 1.0"
+  },
+  {
+    "id": "VCRD0002",
+    "version": "1.0.0",
+    "title": "Codificação declarada permitida",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "declaration",
+    "parameters": {
+      "attribute": "encoding",
+      "allowed": [
+        "ISO-8859-1",
+        "EBCDIC-CP-US",
+        "UTF-8",
+        "UTF-16",
+        "US-ASCII"
+      ]
+    },
+    "depends_on": [
+      "VCRD0001"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Dicionário!A5:E5; Regras de Validação!A5:B5"
+      }
+    ],
+    "message": "Codificação declarada permitida"
+  },
+  {
+    "id": "VCRD0003",
+    "version": "1.0.0",
+    "title": "Código do documento igual a 8011",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "attribute_pattern",
+    "parameters": {
+      "selector": "/documento",
+      "attribute": "codigoDocumento",
+      "pattern": "8011",
+      "description": "8011 literal"
+    },
+    "depends_on": [
+      "VCRD0001"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Dicionário!A7:E7; Regras de Validação!A6:B6"
+      }
+    ],
+    "message": "Código do documento igual a 8011"
+  },
+  {
+    "id": "VCRD1004",
+    "version": "1.0.0",
+    "title": "Data-base em AAAAMM, entre 195001 e 299912",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "attribute_pattern",
+    "parameters": {
+      "selector": "/documento",
+      "attribute": "dataBase",
+      "pattern": "(19[5-9][0-9]|2[0-9]{3})(0[1-9]|1[0-2])",
+      "description": "AAAAMM entre 195001 e 299912"
+    },
+    "depends_on": [
+      "VCRD0001"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Dicionário!A6:E6; Regras de Validação!A9:B9"
+      },
+      {
+        "file": "schemas/cadocs/8011/v01/esquema_8011_v01.xsd",
+        "location": "tipoDataBase"
+      }
+    ],
+    "message": "Data-base em AAAAMM, entre 195001 e 299912"
+  },
+  {
+    "id": "VCRD4004",
+    "version": "1.0.0",
+    "title": "Validação pelo XSD fornecido",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "xsd",
+    "parameters": {},
+    "depends_on": [
+      "VCRD0001"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Regras de Validação!A13:B13"
+      },
+      {
+        "file": "schemas/cadocs/8011/v01/esquema_8011_v01.xsd",
+        "location": "documento e tipos relacionados"
+      }
+    ],
+    "message": "Validação pelo XSD fornecido"
+  },
+  {
+    "id": "LOCAL8011-VIGENCIA",
+    "version": "1.0.0",
+    "title": "Competência dentro da cobertura do leiaute fornecido",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "period",
+    "parameters": {
+      "selector": "/documento",
+      "attribute": "dataBase",
+      "comparison": "gte",
+      "limit": "202104"
+    },
+    "depends_on": [
+      "VCRD0003",
+      "VCRD1004"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Leiaute 8011!A2"
+      }
+    ],
+    "message": "Competência anterior a abr/2021: pacote fora de cobertura; os demais resultados são apenas diagnósticos."
+  },
+  {
+    "id": "VCRD3002",
+    "version": "1.0.0",
+    "title": "Data-base não posterior à competência corrente",
+    "severity": "error",
+    "dimension": "tempestividade",
+    "dama_area": "Data Quality Management",
+    "operator": "period",
+    "parameters": {
+      "selector": "/documento",
+      "attribute": "dataBase",
+      "comparison": "lte",
+      "limit": "$current_period"
+    },
+    "depends_on": [
+      "VCRD0003",
+      "VCRD1004"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Regras de Validação!A12:B12"
+      }
+    ],
+    "message": "Data-base não posterior à competência corrente"
+  },
+  {
+    "id": "LOCAL8011-CNPJ-REMETENTE",
+    "version": "1.0.0",
+    "title": "Raiz CNPJ com exatamente 8 dígitos numéricos",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "attribute_pattern",
+    "parameters": {
+      "selector": "/documento",
+      "attribute": "cnpj",
+      "pattern": "[0-9]{8}",
+      "description": "8 dígitos numéricos, preservando zeros à esquerda"
+    },
+    "depends_on": [
+      "VCRD0003",
+      "VCRD4004"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Dicionário!A8:E8"
+      },
+      {
+        "file": "schemas/cadocs/8011/v01/esquema_8011_v01.xsd",
+        "location": "tipoCnpj8; decisão D01"
+      }
+    ],
+    "message": "Raiz CNPJ com exatamente 8 dígitos numéricos"
+  },
+  {
+    "id": "LOCAL8011-CNPJ-DEVEDOR",
+    "version": "1.0.0",
+    "title": "Raiz CNPJ com exatamente 8 dígitos numéricos",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "attribute_pattern",
+    "parameters": {
+      "selector": "/documento/poupancaPorCnpj",
+      "attribute": "cnpjDevedor",
+      "pattern": "[0-9]{8}",
+      "description": "8 dígitos numéricos, preservando zeros à esquerda"
+    },
+    "depends_on": [
+      "VCRD0003",
+      "VCRD4004"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Dicionário!A10:E10"
+      },
+      {
+        "file": "schemas/cadocs/8011/v01/esquema_8011_v01.xsd",
+        "location": "tipoCnpj8; decisão D01"
+      }
+    ],
+    "message": "Raiz CNPJ com exatamente 8 dígitos numéricos"
+  },
+  {
+    "id": "LOCAL8011-ESFERAS",
+    "version": "1.0.0",
+    "title": "Uma ocorrência de cada uma das seis esferas",
+    "severity": "error",
+    "dimension": "completude",
+    "dama_area": "Data Quality Management",
+    "operator": "attribute_set",
+    "parameters": {
+      "selector": "/documento/poupancaPorEsfera",
+      "attribute": "esfera",
+      "values": [
+        "govFederal",
+        "govEstaduais",
+        "govMunicipais",
+        "empFederais",
+        "empEstaduais",
+        "empMunicipais"
+      ]
+    },
+    "depends_on": [
+      "VCRD0003",
+      "VCRD4004"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Dicionário!A9:E9"
+      }
+    ],
+    "message": "Uma ocorrência de cada uma das seis esferas"
+  },
+  {
+    "id": "LOCAL8011-CNPJ-UNICO",
+    "version": "1.0.0",
+    "title": "Um registro por CNPJ devedor",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "unique",
+    "parameters": {
+      "selector": "/documento/poupancaPorCnpj",
+      "attributes": [
+        "cnpjDevedor"
+      ]
+    },
+    "depends_on": [
+      "VCRD0003",
+      "VCRD4004",
+      "LOCAL8011-CNPJ-DEVEDOR"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Leiaute 8011!A10"
+      }
+    ],
+    "message": "Um registro por CNPJ devedor"
+  },
+  {
+    "id": "LOCAL8011-DECIMAL-SALDOANTERIOR",
+    "version": "1.0.0",
+    "title": "saldoAnterior: no máximo duas casas decimais na representação",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "attribute_pattern",
+    "parameters": {
+      "selector": "/documento/poupancaPorEsfera | /documento/poupancaPorCnpj",
+      "attribute": "saldoAnterior",
+      "pattern": "[+-]?(?:[0-9]+(?:\\.[0-9]{0,2})?|\\.[0-9]{1,2})",
+      "description": "Decimal sem expoente e com até duas casas decimais"
+    },
+    "depends_on": [
+      "VCRD0003",
+      "VCRD4004"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Dicionário!A11:E11"
+      }
+    ],
+    "message": "saldoAnterior: no máximo duas casas decimais na representação"
+  },
+  {
+    "id": "LOCAL8011-DECIMAL-RESGATES",
+    "version": "1.0.0",
+    "title": "resgates: no máximo duas casas decimais na representação",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "attribute_pattern",
+    "parameters": {
+      "selector": "/documento/poupancaPorEsfera | /documento/poupancaPorCnpj",
+      "attribute": "resgates",
+      "pattern": "[+-]?(?:[0-9]+(?:\\.[0-9]{0,2})?|\\.[0-9]{1,2})",
+      "description": "Decimal sem expoente e com até duas casas decimais"
+    },
+    "depends_on": [
+      "VCRD0003",
+      "VCRD4004"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Dicionário!A12:E12"
+      }
+    ],
+    "message": "resgates: no máximo duas casas decimais na representação"
+  },
+  {
+    "id": "LOCAL8011-DECIMAL-APLICACOES",
+    "version": "1.0.0",
+    "title": "aplicacoes: no máximo duas casas decimais na representação",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "attribute_pattern",
+    "parameters": {
+      "selector": "/documento/poupancaPorEsfera | /documento/poupancaPorCnpj",
+      "attribute": "aplicacoes",
+      "pattern": "[+-]?(?:[0-9]+(?:\\.[0-9]{0,2})?|\\.[0-9]{1,2})",
+      "description": "Decimal sem expoente e com até duas casas decimais"
+    },
+    "depends_on": [
+      "VCRD0003",
+      "VCRD4004"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Dicionário!A13:E13"
+      }
+    ],
+    "message": "aplicacoes: no máximo duas casas decimais na representação"
+  },
+  {
+    "id": "LOCAL8011-DECIMAL-JUROSINCORPORADOS",
+    "version": "1.0.0",
+    "title": "jurosIncorporados: no máximo duas casas decimais na representação",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "attribute_pattern",
+    "parameters": {
+      "selector": "/documento/poupancaPorEsfera | /documento/poupancaPorCnpj",
+      "attribute": "jurosIncorporados",
+      "pattern": "[+-]?(?:[0-9]+(?:\\.[0-9]{0,2})?|\\.[0-9]{1,2})",
+      "description": "Decimal sem expoente e com até duas casas decimais"
+    },
+    "depends_on": [
+      "VCRD0003",
+      "VCRD4004"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Dicionário!A14:E14"
+      }
+    ],
+    "message": "jurosIncorporados: no máximo duas casas decimais na representação"
+  },
+  {
+    "id": "LOCAL8011-DECIMAL-AJUSTES",
+    "version": "1.0.0",
+    "title": "ajustes: no máximo duas casas decimais na representação",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "attribute_pattern",
+    "parameters": {
+      "selector": "/documento/poupancaPorEsfera | /documento/poupancaPorCnpj",
+      "attribute": "ajustes",
+      "pattern": "[+-]?(?:[0-9]+(?:\\.[0-9]{0,2})?|\\.[0-9]{1,2})",
+      "description": "Decimal sem expoente e com até duas casas decimais"
+    },
+    "depends_on": [
+      "VCRD0003",
+      "VCRD4004"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Dicionário!A15:E15"
+      }
+    ],
+    "message": "ajustes: no máximo duas casas decimais na representação"
+  },
+  {
+    "id": "LOCAL8011-DECIMAL-SALDOATUAL",
+    "version": "1.0.0",
+    "title": "saldoAtual: no máximo duas casas decimais na representação",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "attribute_pattern",
+    "parameters": {
+      "selector": "/documento/poupancaPorEsfera | /documento/poupancaPorCnpj",
+      "attribute": "saldoAtual",
+      "pattern": "[+-]?(?:[0-9]+(?:\\.[0-9]{0,2})?|\\.[0-9]{1,2})",
+      "description": "Decimal sem expoente e com até duas casas decimais"
+    },
+    "depends_on": [
+      "VCRD0003",
+      "VCRD4004"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Dicionário!A16:E16"
+      }
+    ],
+    "message": "saldoAtual: no máximo duas casas decimais na representação"
+  },
+  {
+    "id": "E001",
+    "version": "1.0.0",
+    "title": "Saldo atual igual ao saldo anterior mais os fluxos",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "balance",
+    "parameters": {
+      "selector": "/documento/poupancaPorEsfera | /documento/poupancaPorCnpj",
+      "target": "saldoAtual",
+      "terms": [
+        {
+          "attribute": "saldoAnterior",
+          "coefficient": "1"
+        },
+        {
+          "attribute": "resgates",
+          "coefficient": "-1"
+        },
+        {
+          "attribute": "aplicacoes",
+          "coefficient": "1"
+        },
+        {
+          "attribute": "jurosIncorporados",
+          "coefficient": "1"
+        },
+        {
+          "attribute": "ajustes",
+          "coefficient": "1"
+        }
+      ],
+      "tolerance": "0"
+    },
+    "depends_on": [
+      "VCRD0003",
+      "VCRD4004",
+      "LOCAL8011-DECIMAL-SALDOANTERIOR",
+      "LOCAL8011-DECIMAL-RESGATES",
+      "LOCAL8011-DECIMAL-APLICACOES",
+      "LOCAL8011-DECIMAL-JUROSINCORPORADOS",
+      "LOCAL8011-DECIMAL-AJUSTES",
+      "LOCAL8011-DECIMAL-SALDOATUAL"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Dicionário!D16; Regras de Validação!A16:B16"
+      }
+    ],
+    "message": "Saldo atual igual ao saldo anterior mais os fluxos"
+  },
+  {
+    "id": "E013",
+    "version": "1.0.0",
+    "title": "saldoAnterior: total por esfera igual à soma por CNPJ",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "group_sum",
+    "parameters": {
+      "selector": "/documento/poupancaPorEsfera",
+      "detail_selector": "/documento/poupancaPorCnpj",
+      "key": "esfera",
+      "attribute": "saldoAnterior",
+      "tolerance": "0"
+    },
+    "depends_on": [
+      "VCRD0003",
+      "VCRD4004",
+      "LOCAL8011-ESFERAS",
+      "LOCAL8011-CNPJ-UNICO",
+      "LOCAL8011-DECIMAL-SALDOANTERIOR"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Regras de Validação!A18:B18"
+      }
+    ],
+    "message": "saldoAnterior: total por esfera igual à soma por CNPJ"
+  },
+  {
+    "id": "E014",
+    "version": "1.0.0",
+    "title": "resgates: total por esfera igual à soma por CNPJ",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "group_sum",
+    "parameters": {
+      "selector": "/documento/poupancaPorEsfera",
+      "detail_selector": "/documento/poupancaPorCnpj",
+      "key": "esfera",
+      "attribute": "resgates",
+      "tolerance": "0"
+    },
+    "depends_on": [
+      "VCRD0003",
+      "VCRD4004",
+      "LOCAL8011-ESFERAS",
+      "LOCAL8011-CNPJ-UNICO",
+      "LOCAL8011-DECIMAL-RESGATES"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Regras de Validação!A19:B19"
+      }
+    ],
+    "message": "resgates: total por esfera igual à soma por CNPJ"
+  },
+  {
+    "id": "E015",
+    "version": "1.0.0",
+    "title": "aplicacoes: total por esfera igual à soma por CNPJ",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "group_sum",
+    "parameters": {
+      "selector": "/documento/poupancaPorEsfera",
+      "detail_selector": "/documento/poupancaPorCnpj",
+      "key": "esfera",
+      "attribute": "aplicacoes",
+      "tolerance": "0"
+    },
+    "depends_on": [
+      "VCRD0003",
+      "VCRD4004",
+      "LOCAL8011-ESFERAS",
+      "LOCAL8011-CNPJ-UNICO",
+      "LOCAL8011-DECIMAL-APLICACOES"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Regras de Validação!A20:B20"
+      }
+    ],
+    "message": "aplicacoes: total por esfera igual à soma por CNPJ"
+  },
+  {
+    "id": "E016",
+    "version": "1.0.0",
+    "title": "jurosIncorporados: total por esfera igual à soma por CNPJ",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "group_sum",
+    "parameters": {
+      "selector": "/documento/poupancaPorEsfera",
+      "detail_selector": "/documento/poupancaPorCnpj",
+      "key": "esfera",
+      "attribute": "jurosIncorporados",
+      "tolerance": "0"
+    },
+    "depends_on": [
+      "VCRD0003",
+      "VCRD4004",
+      "LOCAL8011-ESFERAS",
+      "LOCAL8011-CNPJ-UNICO",
+      "LOCAL8011-DECIMAL-JUROSINCORPORADOS"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Regras de Validação!A21:B21"
+      }
+    ],
+    "message": "jurosIncorporados: total por esfera igual à soma por CNPJ"
+  },
+  {
+    "id": "E017",
+    "version": "1.0.0",
+    "title": "ajustes: total por esfera igual à soma por CNPJ",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "group_sum",
+    "parameters": {
+      "selector": "/documento/poupancaPorEsfera",
+      "detail_selector": "/documento/poupancaPorCnpj",
+      "key": "esfera",
+      "attribute": "ajustes",
+      "tolerance": "0"
+    },
+    "depends_on": [
+      "VCRD0003",
+      "VCRD4004",
+      "LOCAL8011-ESFERAS",
+      "LOCAL8011-CNPJ-UNICO",
+      "LOCAL8011-DECIMAL-AJUSTES"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Regras de Validação!A22:B22"
+      }
+    ],
+    "message": "ajustes: total por esfera igual à soma por CNPJ"
+  },
+  {
+    "id": "E018",
+    "version": "1.0.0",
+    "title": "saldoAtual: total por esfera igual à soma por CNPJ",
+    "severity": "error",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "group_sum",
+    "parameters": {
+      "selector": "/documento/poupancaPorEsfera",
+      "detail_selector": "/documento/poupancaPorCnpj",
+      "key": "esfera",
+      "attribute": "saldoAtual",
+      "tolerance": "0"
+    },
+    "depends_on": [
+      "VCRD0003",
+      "VCRD4004",
+      "LOCAL8011-ESFERAS",
+      "LOCAL8011-CNPJ-UNICO",
+      "LOCAL8011-DECIMAL-SALDOATUAL"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Regras de Validação!A23:B23"
+      }
+    ],
+    "message": "saldoAtual: total por esfera igual à soma por CNPJ"
+  },
+  {
+    "id": "VCRD0005",
+    "version": "1.0.0",
+    "title": "Documento ativo para a data-base",
+    "severity": "error",
+    "dimension": "relevancia",
+    "dama_area": "Data Quality Management",
+    "operator": "external",
+    "parameters": {
+      "reason": "Falta o cadastro oficial de ativação do documento por competência. A vigência do leiaute é verificada separadamente."
+    },
+    "depends_on": [
+      "VCRD0003",
+      "VCRD4004"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Regras de Validação!A7:B7"
+      }
+    ],
+    "message": "Documento ativo para a data-base"
+  },
+  {
+    "id": "VCRD3001",
+    "version": "1.0.0",
+    "title": "Remessa consta na lista de documentos esperados",
+    "severity": "error",
+    "dimension": "relevancia",
+    "dama_area": "Data Quality Management",
+    "operator": "external",
+    "parameters": {
+      "reason": "Falta a lista de remessas esperadas do CRD para a instituição e competência."
+    },
+    "depends_on": [
+      "VCRD0003",
+      "VCRD4004"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Regras de Validação!A11:B11"
+      }
+    ],
+    "message": "Remessa consta na lista de documentos esperados"
+  },
+  {
+    "id": "E002",
+    "version": "1.0.0",
+    "title": "CNPJ encontrado no cadastro da Receita",
+    "severity": "error",
+    "dimension": "acuracia",
+    "dama_area": "Data Quality Management",
+    "operator": "external",
+    "parameters": {
+      "reason": "Falta uma base da Receita identificada e válida para consulta das raízes CNPJ. Não há consulta externa neste motor."
+    },
+    "depends_on": [
+      "VCRD0003",
+      "VCRD4004"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Regras de Validação!A17:B17"
+      }
+    ],
+    "message": "CNPJ encontrado no cadastro da Receita"
+  },
+  {
+    "id": "A001",
+    "version": "1.1.0",
+    "title": "Saldo anterior igual ao saldo atual do mês anterior",
+    "severity": "warning",
+    "dimension": "consistencia",
+    "dama_area": "Data Quality Management",
+    "operator": "previous_balance",
+    "parameters": {
+      "identity_attributes": [
+        "codigoDocumento",
+        "cnpj"
+      ],
+      "period_attribute": "dataBase",
+      "period_format": "YYYYMM",
+      "previous_requires": [
+        "VCRD1005",
+        "VCRD0001",
+        "VCRD0028",
+        "VCRD0002",
+        "VCRD0003",
+        "VCRD1004",
+        "VCRD4004",
+        "LOCAL8011-VIGENCIA",
+        "VCRD3002",
+        "LOCAL8011-CNPJ-REMETENTE",
+        "LOCAL8011-CNPJ-DEVEDOR",
+        "LOCAL8011-ESFERAS",
+        "LOCAL8011-CNPJ-UNICO",
+        "LOCAL8011-DECIMAL-SALDOANTERIOR",
+        "LOCAL8011-DECIMAL-RESGATES",
+        "LOCAL8011-DECIMAL-APLICACOES",
+        "LOCAL8011-DECIMAL-JUROSINCORPORADOS",
+        "LOCAL8011-DECIMAL-AJUSTES",
+        "LOCAL8011-DECIMAL-SALDOATUAL",
+        "E001",
+        "E013",
+        "E014",
+        "E015",
+        "E016",
+        "E017",
+        "E018"
+      ],
+      "groups": [
+        {
+          "selector": "/documento/poupancaPorEsfera",
+          "keys": [
+            "esfera"
+          ]
+        },
+        {
+          "selector": "/documento/poupancaPorCnpj",
+          "keys": [
+            "cnpjDevedor",
+            "esfera"
+          ]
+        }
+      ],
+      "current_attribute": "saldoAnterior",
+      "previous_attribute": "saldoAtual",
+      "tolerance": "0"
+    },
+    "depends_on": [
+      "VCRD1005",
+      "VCRD0001",
+      "VCRD0028",
+      "VCRD0002",
+      "VCRD0003",
+      "VCRD1004",
+      "VCRD4004",
+      "LOCAL8011-VIGENCIA",
+      "VCRD3002",
+      "LOCAL8011-CNPJ-REMETENTE",
+      "LOCAL8011-CNPJ-DEVEDOR",
+      "LOCAL8011-ESFERAS",
+      "LOCAL8011-CNPJ-UNICO",
+      "LOCAL8011-DECIMAL-SALDOANTERIOR",
+      "LOCAL8011-DECIMAL-RESGATES",
+      "LOCAL8011-DECIMAL-APLICACOES",
+      "LOCAL8011-DECIMAL-JUROSINCORPORADOS",
+      "LOCAL8011-DECIMAL-AJUSTES",
+      "LOCAL8011-DECIMAL-SALDOATUAL",
+      "E001",
+      "E013",
+      "E014",
+      "E015",
+      "E016",
+      "E017",
+      "E018"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Regras de Validação!A26:B26"
+      }
+    ],
+    "message": "Saldo anterior igual ao saldo atual do mês anterior"
+  },
+  {
+    "id": "LOCAL8011-ABRANGENCIA",
+    "version": "1.0.0",
+    "title": "Exclusão das operações de grupos fora da abrangência",
+    "severity": "error",
+    "dimension": "relevancia",
+    "dama_area": "Data Quality Management",
+    "operator": "external",
+    "parameters": {
+      "reason": "Falta base histórica de pertencimento aos grupos Petrobras/Eletrobras e evidência de composição das operações. Não é inferível apenas pelo XML."
+    },
+    "depends_on": [
+      "VCRD0003",
+      "VCRD4004"
+    ],
+    "sources": [
+      {
+        "file": "docs/sources/8011/regras_DOC_8011_XML.xlsx",
+        "location": "Dicionário!D9:D10"
+      }
+    ],
+    "message": "Exclusão das operações de grupos fora da abrangência"
+  }
+]

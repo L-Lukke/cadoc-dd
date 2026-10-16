@@ -9,7 +9,11 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
 
-TEMPLATE_VERSION = "1.2.1"
+TEMPLATE_VERSION = "1.3.2"
+BRAND_RED = colors.HexColor("#DA291C")
+BRAND_NAVY = colors.HexColor("#0C2340")
+BRAND_WHITE = colors.HexColor("#FFFFFF")
+TABLE_BORDER = colors.HexColor("#D8DFE8")
 STATUS = {"passed": "Sem achados", "failed": "Inconsistência", "not_evaluated": "Não avaliada", "error": "Erro de execução"}
 SEVERITY = {"error": "Bloqueante", "warning": "Alerta"}
 CONCLUSIONS = {"pending_evidence": "Evidências pendentes", "inconsistencies": "Inconsistências encontradas", "outside_package_scope": "Competência fora da cobertura", "unsupported_document": "Documento não suportado", "execution_error": "Erro de execução", "warnings": "Alertas", "passed_in_scope": "Aprovado no escopo avaliado"}
@@ -18,8 +22,11 @@ CONCLUSIONS = {"pending_evidence": "Evidências pendentes", "inconsistencies": "
 def create_pdf(report):
     output = BytesIO()
     styles = getSampleStyleSheet()
-    body = ParagraphStyle("ReportBody", parent=styles["BodyText"], fontName="Helvetica", fontSize=9, leading=13, spaceAfter=6, alignment=TA_LEFT, splitLongWords=True)
+    styles["Title"].textColor = BRAND_NAVY
+    styles["Heading2"].textColor = BRAND_NAVY
+    body = ParagraphStyle("ReportBody", parent=styles["BodyText"], fontName="Helvetica", fontSize=9, leading=13, spaceAfter=6, alignment=TA_LEFT, splitLongWords=True, textColor=BRAND_NAVY)
     small = ParagraphStyle("ReportSmall", parent=body, fontSize=7, leading=10)
+    table_header = ParagraphStyle("ReportTableHeader", parent=small, fontName="Helvetica-Bold", textColor=BRAND_WHITE)
     story = []
 
     def p(text, style=body):
@@ -30,8 +37,8 @@ def create_pdf(report):
         story.append(p(text, styles["Heading2"]))
 
     def table(rows, widths):
-        grid = Table([[p(cell, small) for cell in row] for row in rows], colWidths=widths, repeatRows=1)
-        grid.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e7eee9")), ("VALIGN", (0, 0), (-1, -1), "TOP"), ("GRID", (0, 0), (-1, -1), .3, colors.HexColor("#d1d9d3")), ("BOTTOMPADDING", (0, 0), (-1, -1), 6)]))
+        grid = Table([[p(cell, table_header if index == 0 else small) for cell in row] for index, row in enumerate(rows)], colWidths=widths, repeatRows=1)
+        grid.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), BRAND_NAVY), ("VALIGN", (0, 0), (-1, -1), "TOP"), ("GRID", (0, 0), (-1, -1), .3, TABLE_BORDER), ("BOTTOMPADDING", (0, 0), (-1, -1), 6)]))
         story.append(grid)
         story.append(Spacer(1, 10))
 
@@ -67,6 +74,38 @@ def create_pdf(report):
          STATUS[r["status"]], SEVERITY[r["severity"]], r["occurrences"]]
         for r in report["results"]
     ], [180, 90, 85, 90, 60])
+    reference = report.get("previous_document")
+    if reference:
+        title("Comparação entre competências")
+        story.append(p(f"Arquivo atual: {info['name']} | Competência: {info.get('period')} | Remetente: {info.get('reporter')}"))
+        prior = reference.get("file")
+        selection = reference["selection"]
+        modes = {"auto": "Histórico automático", "history": "Histórico selecionado", "upload": "XML informado", "none": "Sem documento anterior"}
+        story.append(p(f"Origem do documento anterior: {modes.get(selection['mode'], selection['mode'])}"))
+        if prior:
+            story.append(p(f"Arquivo anterior: {prior['name']} | CADOC: {prior.get('document_code', 'não identificado')} | Competência: {prior.get('period', 'não identificada')} | Remetente: {prior.get('reporter', 'não identificado')}"))
+            story.append(p(f"XML anterior SHA-256: {prior['sha256']}", small))
+            if selection.get("run_id"):
+                story.append(p(f"Execução de origem: {selection['run_id']}", small))
+        else:
+            story.append(p(selection.get("reason", "Documento anterior indisponível.")))
+        for rule in report["results"]:
+            if "comparisons" not in rule:
+                continue
+            story.append(p(f"{rule['id']} — {STATUS[rule['status']]} | {rule['message']}"))
+            if rule["comparisons"]:
+                story.append(p("Diferença = valor observado no arquivo atual − valor esperado no arquivo anterior.", small))
+                table([["Chave / local atual", "Local anterior", "Esperado", "Observado", "Diferença"]] + [
+                    ["; ".join(f"{k}: {v}" for k, v in item["key"].items()) + "\n" + item["path"],
+                     item["previous_path"], item["expected"], item["observed"], item["difference"]]
+                    for item in rule["comparisons"]
+                ], [150, 130, 80, 80, 65])
+                story.append(p(f"Comparações detalhadas: {len(rule['comparisons'])} de {rule['comparison_count']}.", small))
+            for item in rule["unmatched_keys"]:
+                side = "anterior" if item["missing_in"] == "previous" else "atual"
+                story.append(p(f"Ausente no arquivo {side}: {item['group']} | " + "; ".join(f"{k}: {v}" for k, v in item["key"].items()), small))
+            if rule["unmatched_truncated"]:
+                story.append(p(f"Chaves detalhadas: {len(rule['unmatched_keys'])} de {rule['unmatched_count']}.", small))
     observations = [r for r in report["results"] if r.get("observations")]
     if observations:
         title("Evidências dos controles globais")
@@ -90,7 +129,8 @@ def create_pdf(report):
             story.append(p(f"Fonte: {source['file']} | {source['location']}", small))
     title("Documentos auxiliares")
     for attachment in report.get("attachments", []):
-        story.append(p(f"{attachment['name']} | {attachment['size']} bytes | SHA-256 {attachment['sha256']} | Anexado, não avaliado.", small))
+        label = attachment.get("document_label")
+        story.append(p((f"{label}: " if label else "") + f"{attachment['name']} | {attachment['size']} bytes | SHA-256 {attachment['sha256']} | Anexado, não avaliado.", small))
     if not report.get("attachments"):
         story.append(p("Nenhum documento auxiliar associado no instante da execução."))
     title("Rastreabilidade")
@@ -102,6 +142,13 @@ def create_pdf(report):
 
     def footer(canvas, doc):
         canvas.saveState()
+        canvas.setStrokeColor(BRAND_NAVY)
+        canvas.setLineWidth(2)
+        canvas.line(45, A4[1] - 22, A4[0] - 45, A4[1] - 22)
+        canvas.setStrokeColor(BRAND_RED)
+        canvas.setLineWidth(4)
+        canvas.line(45, A4[1] - 22, 115, A4[1] - 22)
+        canvas.setFillColor(BRAND_NAVY)
         canvas.setFont("Helvetica", 8)
         canvas.drawString(45, 25, "CADOC DD | Uso interno | " + storage.get("run_id", ""))
         canvas.drawRightString(A4[0] - 45, 25, f"Página {doc.page}")

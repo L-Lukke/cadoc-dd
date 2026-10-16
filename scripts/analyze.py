@@ -21,6 +21,10 @@ def main():
     parser.add_argument("--package", type=Path, help="Pacote explícito; padrão: detectar pelo codigoDocumento do XML")
     parser.add_argument("--global-package", type=Path, help="Diretório da versão de regras globais")
     parser.add_argument("--current-period", help="Competência corrente AAAAMM; padrão: mês local")
+    previous = parser.add_mutually_exclusive_group()
+    previous.add_argument("--previous-xml", type=Path, help="XML da competência anterior; padrão: busca no histórico")
+    previous.add_argument("--previous-run", help="ID da execução com o documento anterior")
+    previous.add_argument("--no-previous", action="store_true", help="Executar sem buscar o documento anterior")
     parser.add_argument("--output", type=Path, help="Destino JSON; se omitido, usa a saída padrão")
     parser.add_argument("--pdf", type=Path, help="Exportar também o PDF (arquivo novo)")
     parser.add_argument("--data-dir", type=Path, help="Pasta do banco local")
@@ -33,9 +37,15 @@ def main():
             raise InputError("Os arquivos de saída devem ser novos.")
         with args.xml.open("rb") as source:
             raw = source.read(MAX_BYTES + 1)
+        previous_raw = None
+        if args.previous_xml:
+            with args.previous_xml.open("rb") as source:
+                previous_raw = source.read(MAX_BYTES + 1)
         store = Store(args.data_dir)
         report = execute(store, raw, filename=args.xml.name, package=load_package(args.package) if args.package else None, current_period=args.current_period,
-                         global_package=load_global_package(args.global_package), entry_point="cli")
+                         global_package=load_global_package(args.global_package), entry_point="cli",
+                         previous_raw=previous_raw, previous_name=args.previous_xml.name if args.previous_xml else "anterior.xml",
+                         previous_run_id=args.previous_run, previous_mode="none" if args.no_previous else "auto")
         text = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
         if args.output:
             # Evita sobrescrever uma evidência de execução anterior.

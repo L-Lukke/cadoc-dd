@@ -31,14 +31,17 @@ class Store:
             db.execute("PRAGMA journal_mode=WAL")
             db.execute("BEGIN IMMEDIATE")
             version = db.execute("PRAGMA user_version").fetchone()[0]
-            if version > 1:
+            if version > 2:
                 raise RuntimeError("Banco criado por versão mais recente do aplicativo.")
-            if version == 0:
-                sql = (ROOT / "database/migrations/001_initial.sql").read_text()
+            migrations = {1: "001_initial.sql", 2: "002_run_references.sql"}
+            for target, filename in migrations.items():
+                if version >= target:
+                    continue
+                sql = (ROOT / "database/migrations" / filename).read_text(encoding="utf-8")
                 for statement in sql.split(";"):
                     if statement.strip():
                         db.execute(statement)
-                db.execute("PRAGMA user_version=1")
+                db.execute(f"PRAGMA user_version={target}")
 
     @contextmanager
     def connect(self):
@@ -91,11 +94,16 @@ class Store:
             db.execute("INSERT INTO batches VALUES (?,?,?)", (identifier, label[:200], now()))
         return identifier
 
-    def save_run(self, report, raw, pdf, package):
+    def save_run(self, report, raw, pdf, package, previous_raw=None):
         storage = report["storage"]
         global_package = from_snapshot(report["global_package"]["snapshot"])
         if global_package.hash != report["global_package"]["sha256"]:
             raise PackageError("Snapshot global difere do hash registrado.")
+        reference = report.get("previous_document", {}).get("file")
+        if (reference is None) != (previous_raw is None):
+            raise ValueError("Documento anterior diverge do resultado da análise.")
+        if reference and (digest(previous_raw) != reference["sha256"] or len(previous_raw) != reference["bytes"]):
+            raise ValueError("Hash ou tamanho do documento anterior não confere.")
         with self.connect() as db:
             self.register(db, package)
             self.register(db, global_package)
@@ -103,6 +111,8 @@ class Store:
                 raise KeyError("Lote não encontrado.")
             db.execute("INSERT INTO files VALUES (?,?,?,?,?,?,?)", (storage["file_id"], storage["batch_id"], "cadoc", report["file"]["name"], digest(raw), len(raw), raw))
             db.execute("INSERT INTO runs VALUES (?,?,?,?,?,?,?,?)", (storage["run_id"], storage["batch_id"], storage["file_id"], package.hash, report["executed_at"], report["conclusion"], canonical(report), storage.get("replay_of")))
+            if reference:
+                db.execute("INSERT INTO run_references VALUES (?,?,?,?,?)", (storage["run_id"], reference["name"], reference["sha256"], reference["bytes"], previous_raw))
             for result in report["results"]:
                 db.execute("INSERT INTO check_results VALUES (?,?,?,?,?,?,?)", (storage["run_id"], result["id"], result["dimension"], result["severity"], result["status"], result["occurrences"], canonical(result)))
                 db.executemany("INSERT INTO findings VALUES (?,?,?,?)", [(storage["run_id"], result["id"], i, canonical(e)) for i, e in enumerate(result["evidence"])])
@@ -121,6 +131,24 @@ class Store:
         with self.connect() as db:
             return [dict(r) for r in db.execute("SELECT id,name,sha256,size FROM files WHERE batch_id=? AND kind='auxiliary' ORDER BY id", (batch_id,))]
 
+    def attachment(self, batch_id, file_id):
+        with self.connect() as db:
+            row = db.execute("SELECT name,sha256,content FROM files WHERE id=? AND batch_id=? AND kind='auxiliary'", (file_id, batch_id)).fetchone()
+        if row is None:
+            raise KeyError("Documento anterior não encontrado neste lote.")
+        if digest(row["content"]) != row["sha256"]:
+            raise ValueError("Hash do documento anterior não confere.")
+        return dict(row)
+
+    def reference_candidates(self, code, period):
+        with self.connect() as db:
+            return [dict(r) for r in db.execute("""
+                SELECT r.id,f.name,f.sha256 FROM runs r JOIN files f ON f.id=r.file_id
+                WHERE json_extract(r.result_json, '$.file.document_code')=?
+                  AND json_extract(r.result_json, '$.file.period')=?
+                ORDER BY r.executed_at DESC, r.id DESC
+            """, (code, period))]
+
     def history(self, limit=100, offset=0):
         with self.connect() as db:
             return [dict(r) for r in db.execute("SELECT r.id,r.batch_id,r.executed_at,r.conclusion,r.package_hash,r.replay_of,f.name FROM runs r JOIN files f ON f.id=r.file_id ORDER BY r.executed_at DESC LIMIT ? OFFSET ?", (limit, offset))]
@@ -136,6 +164,8 @@ class Store:
         with self.connect() as db:
             if kind == "pdf":
                 row = db.execute("SELECT content,sha256 FROM reports WHERE run_id=?", (run_id,)).fetchone()
+            elif kind == "previous":
+                row = db.execute("SELECT content,sha256 FROM run_references WHERE run_id=?", (run_id,)).fetchone()
             else:
                 row = db.execute("SELECT f.content,f.sha256 FROM files f JOIN runs r ON r.file_id=f.id WHERE r.id=?", (run_id,)).fetchone()
         if row is None:

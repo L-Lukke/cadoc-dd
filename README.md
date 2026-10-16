@@ -9,14 +9,14 @@ A aplicação organiza as avaliações pelas 12 dimensões de qualidade da RC 18
 A validação local atende ao **8011 (v01)** e ao **4010 (v1, a partir de janeiro de 2025)**. Funcionalidades disponíveis:
 
 - Conferir a estrutura do XML pelo XSD e os formatos dos campos.
-- No 8011, verificar esferas e CNPJs únicos, a equação de saldos e seis conciliações por esfera.
+- No 8011, verificar esferas e CNPJs únicos, a equação de saldos, seis conciliações por esfera e a continuidade dos saldos entre competências (A001).
 - No 4010, verificar cabeçalho, competência, tipo de remessa, códigos de conta únicos e formato dos saldos.
 - Consultar os resultados por dimensão, severidade e estado, com a fonte e a evidência de cada verificação.
 - Salvar arquivos, resultados e relatórios em um banco SQLite local.
 - Consultar análises anteriores e executá-las novamente com as mesmas entradas e regras.
 - Cadastrar regras adicionais, revisar rascunhos e publicar novas versões pela interface.
 
-O 8011 reúne **31 regras: 26 locais e 5 pendentes de fontes auxiliares**. O 4010 reúne **22 regras: 14 locais e 8 pendentes**. Cada análise também executa **6 regras globais** de integridade e rastreabilidade. Os documentos auxiliares podem ser anexados aos lotes; a análise de seu conteúdo está prevista no nível 2. Consultas à Receita/CRD e comparações com o mês anterior fazem parte das próximas etapas. Quando falta uma fonte necessária, a verificação fica pendente.
+O 8011 reúne **31 regras: 26 locais, uma entre competências e quatro pendentes de fontes auxiliares**. O 4010 reúne **22 regras: 14 locais e 8 pendentes**. Cada análise também executa **6 regras globais** de integridade e rastreabilidade. O XML anterior do 8011 alimenta a A001; os demais documentos auxiliares são anexados sem avaliação de conteúdo. Consultas à Receita/CRD permanecem previstas no nível 2. Quando falta uma fonte necessária, a verificação fica pendente.
 
 As documentações do [8011](docs/8011.md) e do [4010](docs/4010.md) detalham as regras e os critérios de interpretação das divergências entre fontes. No 4010, a política estrita exige contas de 10 dígitos e saldos sem sinal, com exatamente duas casas decimais; as conciliações COSIF dependem de fontes adicionais.
 
@@ -39,10 +39,13 @@ Inicie a interface:
 
 Abra **http://127.0.0.1:8765** no navegador:
 
-1. Selecione os XMLs e, se necessário, anexe os documentos auxiliares.
-2. Mantenha **Automática por CADOC** para usar os pacotes iniciais de cada documento, ou escolha uma versão específica. Selecione a versão de **Regras globais** e clique em **Iniciar análise**. Um lote pode conter 4010 e 8011 quando a seleção é automática.
-3. Confira as inconsistências e pendências. Use os filtros para localizar os resultados que precisa revisar.
-4. Baixe o PDF, o JSON ou o XML original. Esses arquivos também ficam disponíveis no **Histórico**.
+1. Selecione os XMLs. Cada cartão identifica o CADOC pelo conteúdo, mostra a competência e lista, em um aviso amarelo, os documentos necessários à análise.
+2. Use os campos de cada cartão para enviar os documentos de apoio individualmente. No 8011, o campo **CADOC 8011 do mês anterior** aceita XML ou seleção pelo histórico. Os demais campos indicam **Revisão manual**; anexar um arquivo não aprova essas verificações.
+3. Mantenha **Automática por CADOC** para usar os pacotes padrão, ou escolha uma versão específica. Selecione **Regras globais** e clique em **Iniciar análise**. Documentos faltantes não impedem a análise; as verificações correspondentes permanecem pendentes.
+4. Confira as inconsistências e pendências. Use os filtros para localizar os resultados que precisa revisar.
+5. Baixe o PDF, o JSON, o XML original ou o XML anterior utilizado. Esses arquivos também ficam disponíveis no **Histórico**.
+
+Um lote pode misturar 4010 e 8011. Os campos de apoio pertencem ao XML do respectivo cartão, inclusive quando há mais de um 8011. **Outros anexos do lote** permite compartilhar documentos adicionais entre as análises. A identificação inicial não grava uma análise nem confirma a validade do conteúdo.
 
 Abra a interface por esse endereço, em vez de abrir o HTML diretamente. Para usar outra porta, acrescente `--port 8766` ao comando. Para encerrar o servidor, pressione `Ctrl+C` no terminal.
 
@@ -50,7 +53,7 @@ Abra a interface por esse endereço, em vez de abrir o HTML diretamente. Para us
 
 O banco é criado automaticamente em `data/db/cadoc_dd.sqlite3` e guarda os XMLs, os auxiliares, os resultados e os PDFs. Recarregar a página limpa a seleção de arquivos, mas mantém as análises salvas.
 
-A opção **Reexecutar mesma versão** recupera o XML, as regras, o XSD, o catálogo de dimensões e o contexto de competência da análise original. Ela cria uma nova execução vinculada à anterior, sem substituir o histórico. Essa opção exige a mesma versão do motor usada na primeira análise.
+A opção **Reexecutar mesma versão** recupera os XMLs atual e anterior, as regras, o XSD, o catálogo de dimensões e o contexto de competência da análise original. Ela cria uma nova execução vinculada à anterior, sem substituir o histórico nem buscar outro documento anterior. A ausência de um XML anterior também é preservada. Essa opção exige a mesma versão do motor usada na primeira análise.
 
 Para guardar os dados em outra pasta, use `--data-dir /caminho/pasta`. Para fazer uma cópia do ambiente, encerre o servidor e copie a pasta de dados inteira.
 
@@ -66,7 +69,7 @@ A versão global pode ser selecionada na interface ou pela opção `--global-pac
 
 ## Cadastro de regras
 
-Os pacotes iniciais estão em [rules/releases/8011/1.0.0](rules/releases/8011/1.0.0) e [rules/releases/4010/1.0.0](rules/releases/4010/1.0.0). O arquivo [rules/packages.json](rules/packages.json) define os pacotes padrão por CADOC e a versão global. O arquivo `manifest.json` descreve a versão, as fontes e a cobertura do pacote. O `rules.json` define as verificações, os parâmetros, as tolerâncias e as dependências.
+Os pacotes padrão estão em [rules/releases/8011/1.1.0](rules/releases/8011/1.1.0) e [rules/releases/4010/1.0.0](rules/releases/4010/1.0.0). O pacote original do 8011, versão `1.0.0`, permanece disponível. O arquivo [rules/packages.json](rules/packages.json) define os pacotes padrão por CADOC e a versão global. O arquivo `manifest.json` descreve a versão, as fontes e a cobertura do pacote. O `rules.json` define as verificações, os parâmetros, as tolerâncias e as dependências.
 
 Para criar uma nova versão pela interface:
 
@@ -76,7 +79,7 @@ Para criar uma nova versão pela interface:
 4. Confira as regras e suas fontes, informe o revisor e a justificativa, confirme a revisão e publique.
 5. Selecione a nova versão na próxima análise.
 
-**Em divergências comparáveis, vale a regra mais estrita.** As regras herdadas do pacote de origem são preservadas; as novas restrições se somam às existentes. O motor valida o cadastro pelos contratos [v2](rules/engine.schema.json), [v3](rules/engine-v3.schema.json) e [global](rules/global.schema.json) e não executa código incluído nos arquivos de regras.
+**Em divergências comparáveis, vale a regra mais estrita.** As regras herdadas do pacote de origem são preservadas; as novas restrições se somam às existentes. O motor valida o cadastro pelos contratos [v2](rules/engine.schema.json), [v3](rules/engine-v3.schema.json), [v4](rules/engine-v4.schema.json) e [global](rules/global.schema.json) e não executa código incluído nos arquivos de regras.
 
 Cada análise guarda uma cópia das regras e referências dos pacotes CADOC e global utilizados. Uma versão registrada não pode ser substituída por outro conteúdo, e as análises anteriores permanecem como foram executadas.
 
@@ -93,6 +96,17 @@ Para analisar um arquivo:
 ```
 
 O código do documento é detectado no XML. Para testar o 4010, use `examples/4010/4010_valido_202609.xml`.
+
+Para comparar as competências do 8011:
+
+```bash
+.venv/bin/python scripts/analyze.py examples/8011/8011_valido_202609.xml \
+  --previous-xml examples/8011/8011_anterior_202608.xml
+```
+
+Sem essa opção, a análise busca no histórico um documento do mesmo remetente e do mês imediatamente anterior. Arquivos idênticos contam como uma única alternativa. Havendo conteúdos diferentes, a A001 fica pendente até a seleção explícita por `--previous-run ID` ou envio do XML. Use `--no-previous` para analisar sem essa busca.
+
+A A001 usa tolerância zero e gera **alerta** nas diferenças de saldo. O PDF e o JSON registram valores, diferenças e identificação dos dois arquivos. Remetentes, competências, leiautes ou chaves incompatíveis deixam a regra pendente. Na interface, cada 8011 tem sua própria seleção de documento anterior; cada par passa pela conferência de compatibilidade.
 
 Para informar a competência corrente usada nas verificações e exportar os relatórios:
 
@@ -131,10 +145,10 @@ O XML de exemplo do 8011 tem competência `201903`, anterior à cobertura indica
 
 ### Nível 2 — Validação cruzada
 
-Escopo: comparação do CADOC com outras fontes e competências.
+**Parcialmente disponível: A001 do 8011.** Escopo: comparação do CADOC com outras fontes e competências.
 
 - Ler bases auxiliares, identificando origem, versão, chaves, unidades e período.
-- Comparar o mês atual com o anterior, incluindo a regra A001.
+- Comparar o mês atual com o anterior: A001 disponível por esfera e CNPJ, com entradas preservadas, parâmetros versionados e diferenças no PDF.
 - Usar cadastros de CNPJs, remessas esperadas e outras fontes necessárias às regras.
 - Configurar equivalências, tolerâncias e materialidade e apresentar as diferenças no PDF.
 - Avaliar a extração de tabelas de documentos PDF.
@@ -184,9 +198,10 @@ cadoc-dd/
 ├── rules/
 │   ├── engine.schema.json          # Contrato v2 do 8011
 │   ├── engine-v3.schema.json        # Contrato para múltiplos CADOCs
+│   ├── engine-v4.schema.json        # Contrato para comparação entre competências
 │   ├── global.schema.json          # Contrato das regras globais
 │   ├── packages.json               # Pacotes padrão por CADOC e global
-│   ├── catalogs/                   # Catálogo de dimensões
+│   ├── catalogs/                   # Dimensões e documentos de apoio por CADOC
 │   └── releases/                   # Pacotes versionados por CADOC e globais
 ├── schemas/cadocs/                 # XSDs originais por CADOC e leiaute
 ├── examples/                      # XMLs para testar na interface
@@ -217,4 +232,6 @@ Para testar também o fluxo no navegador, com banco temporário e regras fictíc
 ```bash
 .venv/bin/python -m playwright install chromium
 .venv/bin/python tests/browser_level1.py
+.venv/bin/python tests/browser_cross_period.py
+.venv/bin/python tests/browser_supporting_documents.py
 ```

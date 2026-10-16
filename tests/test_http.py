@@ -51,6 +51,71 @@ def request(method="POST", path="/api/analyze", body=XML, **overrides):
 
 
 class HttpTests(unittest.TestCase):
+    def test_inspection_identifies_xml_without_saving_a_run(self):
+        before = len(STORE.history())
+        for code in ("8011", "4010"):
+            raw = (ROOT / f"examples/{code}/{code}_valido_202609.xml").read_bytes()
+            status, _, payload = request(path="/api/inspect", body=raw)
+            self.assertEqual(status, 200)
+            value = json.loads(payload)
+            self.assertEqual(value["document_code"], code)
+            self.assertEqual(value["status"], "identified")
+            self.assertTrue(value["requirements"])
+        self.assertEqual(len(STORE.history()), before)
+        self.assertEqual(request(path="/api/inspect", **{"Origin": "https://outside.example"})[0], 403)
+        status, _, payload = request(path="/api/inspect", body=b'<documento>')
+        self.assertEqual(json.loads(payload)["status"], "invalid")
+
+    def test_typed_documents_are_associated_with_only_the_selected_analysis(self):
+        batch = STORE.create_batch()
+        chosen = STORE.attach(batch, "receita.csv", b"cnpj\n00000000")
+        STORE.attach(batch, "outro-cadoc.csv", b"conta\n1")
+        raw = (ROOT / "examples/8011/8011_valido_202609.xml").read_bytes()
+        headers = {"X-Batch-ID": batch, "X-Attachment-IDs": json.dumps([chosen["id"]]),
+                   "X-Supporting-Files": json.dumps({"cnpj-register": chosen["id"]})}
+        status, _, payload = request(body=raw, **headers)
+        self.assertEqual(status, 200)
+        attachments = json.loads(payload)["attachments"]
+        self.assertEqual([a["name"] for a in attachments], ["receita.csv"])
+        self.assertEqual(attachments[0]["document_type"], "cnpj-register")
+        self.assertEqual(request(body=raw, **{"X-Attachment-IDs": "invalid"})[0], 400)
+
+    def test_previous_upload_download_and_replay(self):
+        current = (ROOT / "examples/8011/8011_valido_202609.xml").read_bytes()
+        previous = (ROOT / "examples/8011/8011_anterior_202608.xml").read_bytes()
+        batch = STORE.create_batch()
+        status, _, payload = request(path=f"/api/batches/{batch}/attachments", body=previous,
+                                     **{"X-File-Name": "anterior.xml", "Content-Type": "application/octet-stream"})
+        self.assertEqual(status, 201)
+        file_id = json.loads(payload)["id"]
+        status, _, payload = request(body=current, **{"X-Batch-ID": batch, "X-Previous-File-ID": file_id, "X-Current-Period": "202610"})
+        self.assertEqual(status, 200)
+        report = json.loads(payload)
+        run_id = report["storage"]["run_id"]
+        self.assertEqual(next(r for r in report["results"] if r["id"] == "A001")["status"], "passed")
+        self.assertEqual(report["attachments"], [])
+        status, headers, downloaded = request("GET", f"/api/runs/{run_id}/previous", b'')
+        self.assertEqual(status, 200)
+        self.assertIn(b"application/xml", headers)
+        self.assertEqual(downloaded, previous)
+        status, _, payload = request(path=f"/api/runs/{run_id}/replay", body=b'{}', **{"Content-Type": "application/json"})
+        self.assertEqual(status, 201)
+        self.assertEqual(json.loads(payload)["previous_document"], report["previous_document"])
+        self.assertEqual(request(body=current, **{"X-Previous-File-ID": file_id})[0], 404)
+        self.assertEqual(request(body=current, **{"X-Previous-Mode": "invalid"})[0], 400)
+
+    def test_select_previous_execution_and_disable_lookup(self):
+        current = (ROOT / "examples/8011/8011_valido_202609.xml").read_bytes()
+        previous = (ROOT / "examples/8011/8011_anterior_202608.xml").read_bytes()
+        status, _, payload = request(body=previous, **{"X-Current-Period": "202610"})
+        self.assertEqual(status, 200)
+        previous_id = json.loads(payload)["storage"]["run_id"]
+        for extra, expected in [({"X-Previous-Run-ID": previous_id}, "passed"), ({"X-Previous-Mode": "none"}, "not_evaluated")]:
+            status, _, payload = request(body=current, **{"X-Current-Period": "202610", **extra})
+            self.assertEqual(status, 200)
+            report = json.loads(payload)
+            self.assertEqual(next(r for r in report["results"] if r["id"] == "A001")["status"], expected)
+
     def test_4010_detected_and_pdf_download_is_binary(self):
         raw = (ROOT / "examples/4010/4010_valido_202609.xml").read_bytes()
         status, _, payload = request(body=raw, **{"X-Current-Period": "202610"})

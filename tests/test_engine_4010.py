@@ -107,7 +107,7 @@ class Engine4010Tests(unittest.TestCase):
         self.assertEqual(from_snapshot(self.package.snapshot).hash, self.package.hash)
         for source in self.package.manifest['sources']:
             self.assertEqual(digest((ROOT / source['path']).read_bytes()), source['sha256'])
-        self.assertEqual(load_package().hash, '78e2fd5fd3919f4490b0307131ee93edd45636c344fb2f1bcfd78802dede997b')
+        self.assertEqual(load_package(ROOT / 'rules/releases/8011/1.0.0').hash, '78e2fd5fd3919f4490b0307131ee93edd45636c344fb2f1bcfd78802dede997b')
         invalid = deepcopy(self.package.rules)
         next(r for r in invalid if r['operator'] == 'period')['parameters']['format'] = 'DD-MM-YYYY'
         with self.assertRaises(PackageError):
